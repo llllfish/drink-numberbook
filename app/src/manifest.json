@@ -1,0 +1,55 @@
+{
+  "package": "com.drink.numberbook",
+  "name": "饮品号码本",
+  "versionName": "1.0.0",
+  "versionCode": 16,
+  "minPlatformVersion": 1000,
+  "icon": "/common/logo.png",
+  "deviceTypeList": [
+    "watch"
+  ],
+  "features": [
+    {
+      "name": "system.router"
+    },
+    {
+      "name": "system.storage"
+    },
+    {
+      "name": "system.interconnect"
+    }
+  ],
+  "config": {
+    "logLevel": "log",
+    "designWidth": 432
+  },
+  "router": {
+    "entry": "book",
+    "pages": {
+      "book": {
+        "component": "index"
+      },
+      "records": {
+        "component": "index"
+      },
+      "me": {
+        "component": "index"
+      },
+      "add": {
+        "component": "index"
+      },
+      "detail": {
+        "component": "index"
+      },
+      "settings": {
+        "component": "index"
+      },
+      "brands": {
+        "component": "index"
+      },
+      "connect": {
+        "component": "index"
+      }
+    }
+  }
+}
