@@ -1,0 +1,179 @@
+<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <div class="backbtn" onclick="goBack"><text class="back" style="color: {{tk.muted}}">‹ 返回</text></div>
+      <text class="h1" style="color: {{tk.text}}">连接同步</text>
+      <text class="bcount" style="color: {{tk.muted}}"></text>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <div class="strow">
+        <text class="stlabel" style="color: {{tk.muted}}">连接状态</text>
+        <text class="stval" style="color: {{ready ? tk.accentText : tk.loveText}}">{{ready ? '已连接手机' : '未连接'}}</text>
+      </div>
+      <div class="strow">
+        <text class="stlabel" style="color: {{tk.muted}}">收到消息</text>
+        <text class="stval2" style="color: {{tk.text}}">{{msgCount}} 条</text>
+      </div>
+      <div class="strow">
+        <text class="stlabel" style="color: {{tk.muted}}">已回包</text>
+        <text class="stval2" style="color: {{tk.text}}">{{sends}} 条</text>
+      </div>
+      <div class="strow">
+        <text class="stlabel" style="color: {{tk.muted}}">最近动作</text>
+        <text class="stval2" style="color: {{tk.text2}}">{{lastAct}}{{lastErr}}</text>
+      </div>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <text class="tip" style="color: {{tk.text}}">保持本页打开，在手机 AstroBox 的「饮品号码本助手」插件里操作：</text>
+      <text class="tip2" style="color: {{tk.muted}}">· 更新饮品菜单（从 GitHub 拉取）</text>
+      <text class="tip2" style="color: {{tk.muted}}">· 给「其他（手动）」的记录改名</text>
+      <text class="tip2" style="color: {{tk.muted}}">· 读取手表上的记录</text>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <text class="stlabel" style="color: {{tk.muted}}">外部菜单</text>
+      <text class="stval2" style="color: {{tk.text}}">{{menuInfo}}</text>
+    </div>
+
+    <div class="spacer"></div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+export default {
+  private: {
+    tk: {},
+    ready: false,
+    msgCount: 0,
+    lastAct: '无',
+    lastErr: '',
+    sends: 0,
+    menuInfo: '使用内置菜单'
+  },
+
+  onInit() {
+    this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onShow() {
+    const def = this.$app.$def
+    def.loadSettings((s) => {
+      this.tk = def.themeOf(s.theme)
+    })
+    this.refresh()
+    // 轮询 app 层的互联状态
+    this._t = setInterval(() => { this.refresh() }, 700)
+  },
+
+  onHide() {
+    if (this._t) { clearInterval(this._t); this._t = null }
+  },
+
+  onDestroy() {
+    if (this._t) { clearInterval(this._t); this._t = null }
+  },
+
+  refresh() {
+    const def = this.$app.$def
+    this.ready = !!def._icReady
+    this.msgCount = def._icMsgCount || 0
+    this.lastAct = def._icLastAct || '无'
+    this.sends = def._icSends || 0
+    this.lastErr = def._icLastErr ? (' · ' + def._icLastErr) : ''
+    const menus = def.menus || {}
+    const parts = []
+    ;['lk', 'hx'].forEach(function (id) {
+      const m = menus[id]
+      if (m && m.version) parts.push((m.name || id) + ' v' + m.version)
+    })
+    this.menuInfo = parts.length ? ('已更新：' + parts.join(' / ')) : '使用内置菜单'
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.backbtn {
+  height: 28px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 14px;
+  padding-right: 10px;
+}
+.back {
+  font-size: 14px;
+}
+.h1 {
+  font-size: 20px;
+  font-weight: bold;
+}
+.bcount {
+  font-size: 13px;
+}
+.card {
+  width: 404px;
+  margin-left: 14px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  padding: 12px 14px 12px 14px;
+  flex-direction: column;
+}
+.strow {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+}
+.stlabel {
+  font-size: 14px;
+}
+.stval {
+  font-size: 16px;
+  font-weight: bold;
+}
+.stval2 {
+  font-size: 15px;
+}
+.tip {
+  font-size: 14px;
+}
+.tip2 {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.spacer {
+  width: 432px;
+  flex: 1;
+}
+
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.back { font-size: 17px; }
+.h1 { font-size: 26px; }
+.strow { height: 42px; }
+.stlabel { font-size: 17px; }
+.stval { font-size: 19px; }
+.stval2 { font-size: 18px; }
+.tip { font-size: 17px; }
+.tip2 { font-size: 16px; }
+}
+</style>
