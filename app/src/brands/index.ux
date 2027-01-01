@@ -1,0 +1,201 @@
+<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <div class="backbtn" onclick="goBack"><text class="back" style="color: {{tk.muted}}">‹ 返回</text></div>
+      <text class="h1" style="color: {{tk.text}}">{{pick ? '切换品牌' : '品牌统计'}}</text>
+      <text class="bcount" style="color: {{tk.muted}}"></text>
+    </div>
+
+    <text class="tip" style="color: {{tk.muted}}">{{pick ? '点一下切换号码本品牌' : '点品牌可切换号码本'}}</text>
+
+    <list class="blist">
+      <list-item type="item" for="{{rows}}" class="brow" onclick="choose($item.id)">
+        <div class="browin" style="background-color: {{tk.cardBg}}">
+          <div class="bcol">
+            <text class="bname" style="color: {{tk.text}}">{{$item.title}}</text>
+            <text class="bsub" style="color: {{tk.muted}}">共 {{$item.recs}} 条 · 本月 {{$item.month}} 杯 · {{$item.digits}}位号</text>
+          </div>
+          <text class="bnum" style="color: {{acc}}">{{$item.cups}}/{{$item.total}}</text>
+        </div>
+      </list-item>
+      <list-item type="item" class="morerow">
+        <div class="morein" style="background-color: {{tk.card2}}">
+          <text class="moret" style="color: {{tk.muted}}">更多品牌陆续加入中…</text>
+        </div>
+      </list-item>
+    </list>
+
+    <div class="spacer"></div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+export default {
+  public: {
+    pick: ''
+  },
+  private: {
+    tk: {},
+    acc: '',
+    rows: []
+  },
+
+  onInit() {
+    this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onShow() {
+    const def = this.$app.$def
+    def.loadSettings((s) => {
+      this.tk = def.themeOf(s.theme)
+      this.acc = this.tk.accentText
+      this.curBrand = s.brand || 'lk'
+      def.loadRecords((recs) => {
+        const prefix = def.todayISO().slice(0, 7)
+        const rows = []
+        def.brands.forEach((b) => {
+          const mine = recs.filter((r) => (r.brand || 'lk') === b.id)
+          const set = {}
+          mine.forEach((r) => { set[r.cup] = 1 })
+          let cnt = 0
+          for (const k in set) { cnt++ }
+          rows.push({
+            id: b.id,
+            name: b.name,
+            title: b.name + (b.id === this.curBrand ? ' · 当前' : ''),
+            total: b.total || 1000,
+            digits: b.digits || 3,
+            cups: cnt,
+            recs: mine.length,
+            month: mine.filter((r) => (r.date || '').slice(0, 7) === prefix).length,
+            cur: (b.id === this.curBrand)
+          })
+        })
+        this.rows = rows
+      })
+    })
+  },
+
+  choose(id) {
+    const def = this.$app.$def
+    def.saveSettings({ brand: id, page: 1 })
+    router.back()
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.backbtn {
+  height: 28px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 14px;
+  padding-right: 10px;
+}
+.back {
+  font-size: 14px;
+}
+.h1 {
+  font-size: 18px;
+  font-weight: bold;
+}
+.bcount {
+  font-size: 13px;
+}
+.tip {
+  font-size: 13px;
+  padding-left: 20px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+.blist {
+  width: 432px;
+  flex: 1;
+}
+.brow {
+  width: 432px;
+  height: 84px;
+}
+.browin {
+  width: 404px;
+  height: 74px;
+  margin-left: 14px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+.bcol {
+  flex-direction: column;
+}
+.bname {
+  font-size: 17px;
+  font-weight: bold;
+}
+.bsub {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.bnum {
+  font-size: 18px;
+  font-weight: bold;
+}
+.morerow {
+  width: 432px;
+  height: 52px;
+}
+.morein {
+  width: 404px;
+  height: 40px;
+  margin-left: 14px;
+  border-radius: 10px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.moret {
+  font-size: 13px;
+}
+.spacer {
+  width: 432px;
+  height: 10px;
+}
+
+
+/* 小米手环 9 Pro / 10 Pro（336×480）：0.78 缩放后字号偏小，统一放大并加高容器 */
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.back { font-size: 17px; }
+.h1 { font-size: 23px; }
+.tip { font-size: 16px; }
+.brow { height: 96px; }
+.browin { height: 84px; }
+.bname { font-size: 21px; }
+.bsub { font-size: 16px; }
+.bnum { font-size: 22px; }
+.morerow { height: 60px; }
+.morein { height: 48px; }
+.moret { font-size: 16px; }
+}
+</style>
