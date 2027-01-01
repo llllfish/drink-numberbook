@@ -1,0 +1,334 @@
+﻿<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <text class="h1" style="color: {{tk.text}}">记录</text>
+      <text class="bcount" style="color: {{tk.muted}}">共 {{total}} 条</text>
+    </div>
+
+    <list class="vlist" onscrollbottom="loadMore">
+      <list-item type="item" for="{{rows}}" class="litem">
+        <text if="{{$item.t === 'd'}}" class="dhead" style="color: {{tk.muted}}">{{$item.label}}</text>
+        <text if="{{$item.t === 'e'}}" class="etext" style="color: {{tk.muted}}">{{$item.label}}</text>
+        <div if="{{$item.t === 'r'}}" class="rec" style="background-color: {{tk.cardBg}}" onclick="openRec($item.cup, $item.brand)" onlongpress="askDel($item.cup, $item.brand)">
+          <div class="chip" style="background-color: {{tk.cellOnBg}}"><text class="chipT" style="color: {{tk.cellOnText}}">{{$item.cup}}</text></div>
+          <text class="rdrink" style="color: {{tk.text}}">{{$item.drink}}</text>
+          <text class="rbrand" style="color: {{tk.muted}}">{{$item.brandName}}</text>
+          <text class="rnum" style="color: {{tk.muted}}">{{$item.cnt > 1 ? '×' + $item.cnt : ''}}</text>
+        </div>
+      </list-item>
+      <list-item if="{{hasMore}}" type="item" class="litem litem-more">
+        <div class="morebtn" style="background-color: {{tk.card2}}" onclick="loadMore"><text class="moret" style="color: {{tk.text2}}">加载更多（还有 {{rest}} 条）</text></div>
+      </list-item>
+    </list>
+
+    <div if="{{showDel}}" class="mask">
+      <div class="dialog" style="background-color: {{tk.cardBg}}">
+        <text class="dtitle" style="color: {{tk.text}}">删除 {{delCup}} ？</text>
+        <text class="dmsg" style="color: {{tk.muted}}">该号码下共 {{delCnt}} 条记录将一并删除</text>
+        <div class="dbtns">
+          <div class="dbtn" style="background-color: {{tk.card2}}" onclick="cancelDel"><text class="dbtnT" style="color: {{tk.text}}">取消</text></div>
+          <div class="dbtn" style="background-color: {{tk.delBg}}" onclick="doDel"><text class="dbtnT" style="color: {{tk.delText}}">删除</text></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs" style="background-color: {{tk.bar}}">
+      <div class="tab" onclick="goBook"><text class="tabt" style="color: {{tk.muted}}">号码本</text></div>
+      <div class="tab"><text class="tabt" style="color: {{tk.accentText}}">记录</text></div>
+      <div class="tab" onclick="goMe"><text class="tabt" style="color: {{tk.muted}}">我的</text></div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+const PAGE = 50
+
+export default {
+  private: {
+    tk: {},
+    rows: [],
+    total: 0,
+    limit: PAGE,
+    hasMore: false,
+    rest: 0,
+    showDel: false,
+    delCup: '',
+    delBrand: '',
+    delCnt: 0
+  },
+
+  onInit() {
+    this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onShow() {
+    const def = this.$app.$def
+    def.loadSettings((s) => {
+      this.tk = def.themeOf(s.theme)
+    })
+    this.limit = PAGE
+    def.loadRecords((recs) => {
+      this._recs = recs
+      this.total = recs.length
+      this.buildRows()
+    })
+  },
+
+  buildRows() {
+    const def = this.$app.$def
+    const recs = (this._recs || []).slice()
+    const list = recs.sort((a, b) => {
+      const da = a.date || ''
+      const db = b.date || ''
+      if (da !== db) return da < db ? 1 : -1
+      return (b.ts || 0) - (a.ts || 0)
+    })
+    const rows = []
+    if (list.length === 0) {
+      rows.push({ t: 'e', label: '还没有记录，回号码本点 ＋ 添加' })
+      this.rows = rows
+      this.hasMore = false
+      this.rest = 0
+      return
+    }
+    const take = list.slice(0, this.limit)
+    // 每个号码在这批里的出现次数（用于显示 ×N）
+    const cntMap = {}
+    list.forEach((r) => {
+      const k = (r.brand || 'lk') + '|' + r.cup
+      cntMap[k] = (cntMap[k] || 0) + 1
+    })
+    const seen = {}
+    let lastDate = ''
+    take.forEach((r) => {
+      if (r.date !== lastDate) {
+        rows.push({ t: 'd', label: def.dateLabel(r.date) })
+        lastDate = r.date
+      }
+      seen[r.cup] = (seen[r.cup] || 0) + 1
+      const bid = r.brand || 'lk'
+      rows.push({
+        t: 'r',
+        cup: r.cup,
+        brand: bid,
+        brandName: def.brandById(bid).short || def.brandById(bid).name,
+        drink: r.drink,
+        cnt: cntMap[bid + '|' + r.cup]
+      })
+    })
+    this.rows = rows
+    const left = list.length - take.length
+    this.hasMore = left > 0
+    this.rest = left
+  },
+
+  loadMore() {
+    if (!this.hasMore) return
+    this.limit = this.limit + PAGE
+    this.buildRows()
+  },
+
+  askDel(cup, brand) {
+    const recs = this._recs || []
+    this.delCup = cup
+    this.delBrand = brand || ''
+    this.delCnt = recs.filter((r) => r.cup === cup && (!brand || (r.brand || 'lk') === brand)).length
+    this.showDel = true
+  },
+
+  cancelDel() {
+    this.showDel = false
+  },
+
+  doDel() {
+    const def = this.$app.$def
+    const cup = this.delCup
+    this.showDel = false
+    def.deleteCup(cup, this.delBrand || '', () => {
+      def.loadRecords((recs) => {
+        this._recs = recs
+        this.total = recs.length
+        this.limit = Math.max(PAGE, this.limit)
+        this.buildRows()
+      })
+    })
+  },
+
+  openRec(cup, brand) {
+    router.push({ uri: 'detail', params: { cup: cup, brand: brand } })
+  },
+
+  goBook() {
+    router.replace({ uri: 'book' })
+  },
+
+  goMe() {
+    router.replace({ uri: 'me' })
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.h1 {
+  font-size: 22px;
+  font-weight: bold;
+}
+.bcount {
+  font-size: 13px;
+}
+.vlist {
+  width: 432px;
+  flex: 1;
+}
+.litem {
+  width: 432px;
+  height: 56px;
+}
+.litem-more {
+  height: 52px;
+}
+.dhead {
+  width: 432px;
+  height: 32px;
+  font-size: 14px;
+  font-weight: bold;
+  padding-left: 20px;
+  padding-top: 6px;
+}
+.etext {
+  width: 432px;
+  height: 120px;
+  font-size: 15px;
+  text-align: center;
+  padding-top: 48px;
+}
+.rec {
+  width: 404px;
+  height: 46px;
+  margin-left: 14px;
+  border-radius: 11px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 8px;
+  padding-right: 12px;
+}
+.chip {
+  width: 54px;
+  height: 32px;
+  border-radius: 8px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.chipT {
+  font-size: 16px;
+  font-weight: bold;
+}
+.rdrink {
+  font-size: 16px;
+  margin-left: 12px;
+  width: 186px;
+}
+.rbrand {
+  font-size: 13px;
+  margin-right: 8px;
+}
+.rnum {
+  font-size: 14px;
+}
+.morebtn {
+  width: 404px;
+  height: 40px;
+  margin-left: 14px;
+  border-radius: 10px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.moret {
+  font-size: 13px;
+}
+.mask {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 432px;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.55);
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.dialog {
+  width: 320px;
+  border-radius: 16px;
+  padding: 16px 16px 14px 16px;
+  flex-direction: column;
+  align-items: center;
+}
+.dtitle {
+  font-size: 18px;
+  font-weight: bold;
+}
+.dmsg {
+  font-size: 14px;
+  margin-top: 8px;
+  text-align: center;
+}
+.dbtns {
+  flex-direction: row;
+  margin-top: 14px;
+}
+.dbtn {
+  width: 124px;
+  height: 40px;
+  margin-left: 6px;
+  margin-right: 6px;
+  border-radius: 20px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.dbtnT {
+  font-size: 15px;
+  font-weight: bold;
+}
+
+
+/* 小米手环 9 Pro / 10 Pro（336×480）：0.78 缩放后字号偏小，统一放大并加高容器 */
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.h1 { font-size: 30px; }
+.bcount { font-size: 16px; }
+.litem { height: 66px; }
+.litem-more { height: 60px; }
+.dhead { height: 40px; font-size: 17px; }
+.etext { font-size: 18px; }
+.rec { height: 54px; }
+.chip { width: 64px; height: 38px; }
+.chipT { font-size: 19px; }
+.rdrink { font-size: 19px; }
+.rbrand { font-size: 16px; }
+.rnum { font-size: 17px; }
+.morebtn { height: 46px; }
+.moret { font-size: 16px; }
+.dtitle { font-size: 22px; }
+.dmsg { font-size: 17px; }
+.dbtn { width: 132px; height: 48px; }
+.dbtnT { font-size: 18px; }
+}
+</style>
