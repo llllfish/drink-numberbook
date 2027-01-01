@@ -1,0 +1,184 @@
+<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <div class="backbtn" onclick="goBack"><text class="back" style="color: {{tk.muted}}">‹ 返回</text></div>
+      <text class="h1" style="color: {{tk.text}}">设置</text>
+      <text class="bcount" style="color: {{tk.muted}}"></text>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <text class="clbl" style="color: {{tk.muted}}">号码本样式</text>
+      <div class="optrow">
+        <div class="opt" style="{{stA}}" onclick="setStyle('A')"><text class="optt" style="{{stAT}}">A 精简</text></div>
+        <div class="opt" style="{{stB}}" onclick="setStyle('B')"><text class="optt" style="{{stBT}}">B 长滚动</text></div>
+        <div class="opt" style="{{stC}}" onclick="setStyle('C')"><text class="optt" style="{{stCT}}">C 分页</text></div>
+      </div>
+      <text class="hint" style="color: {{tk.muted2}}">A 只列已点亮 · B 6列长滚动 · C 每 100 个一页</text>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <text class="clbl" style="color: {{tk.muted}}">背景</text>
+      <div class="optrow">
+        <div class="opt" style="{{stDark}}" onclick="setTheme('dark')"><text class="optt" style="{{stDarkT}}">深色</text></div>
+        <div class="opt" style="{{stIvory}}" onclick="setTheme('ivory')"><text class="optt" style="{{stIvoryT}}">象牙白</text></div>
+      </div>
+      <text class="hint" style="color: {{tk.muted2}}">象牙白为浅色底，适合白天看</text>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <text class="clbl" style="color: {{tk.muted}}">关于</text>
+      <text class="about" style="color: {{tk.text2}}">饮品号码本 v1.0 · 瑞幸</text>
+      <text class="hint" style="color: {{tk.muted2}}">数据存在手表本地，卸载应用会清空</text>
+    </div>
+
+    <div class="spacer"></div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+export default {
+  private: {
+    tk: {},
+    style: 'C',
+    theme: 'dark',
+    stA: '', stAT: '', stB: '', stBT: '', stC: '', stCT: '',
+    stDark: '', stDarkT: '', stIvory: '', stIvoryT: ''
+  },
+
+  onInit() {
+    this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onShow() {
+    const def = this.$app.$def
+    def.loadSettings((s) => {
+      this.style = s.style || 'C'
+      this.theme = s.theme || 'dark'
+      this.tk = def.themeOf(this.theme)
+      this.paint()
+    })
+  },
+
+  paint() {
+    const tk = this.tk
+    this.stA = 'background-color:' + (this.style === 'A' ? tk.accent : tk.pillBg)
+    this.stAT = 'color:' + (this.style === 'A' ? tk.onAccent : tk.pillText)
+    this.stB = 'background-color:' + (this.style === 'B' ? tk.accent : tk.pillBg)
+    this.stBT = 'color:' + (this.style === 'B' ? tk.onAccent : tk.pillText)
+    this.stC = 'background-color:' + (this.style === 'C' ? tk.accent : tk.pillBg)
+    this.stCT = 'color:' + (this.style === 'C' ? tk.onAccent : tk.pillText)
+    this.stDark = 'background-color:' + (this.theme === 'dark' ? tk.accent : tk.pillBg)
+    this.stDarkT = 'color:' + (this.theme === 'dark' ? tk.onAccent : tk.pillText)
+    this.stIvory = 'background-color:' + (this.theme === 'ivory' ? tk.accent : tk.pillBg)
+    this.stIvoryT = 'color:' + (this.theme === 'ivory' ? tk.onAccent : tk.pillText)
+  },
+
+  setStyle(st) {
+    const def = this.$app.$def
+    this.style = st
+    def.saveSettings({ style: st, page: 1 })
+    this.paint()
+  },
+
+  setTheme(th) {
+    const def = this.$app.$def
+    this.theme = th
+    def.saveSettings({ theme: th })
+    this.tk = def.themeOf(th)
+    this.paint()
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.backbtn {
+  height: 28px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 14px;
+  padding-right: 10px;
+}
+.back {
+  font-size: 14px;
+}
+.h1 {
+  font-size: 19px;
+  font-weight: bold;
+}
+.bcount {
+  font-size: 13px;
+}
+
+.card {
+  width: 404px;
+  margin-left: 14px;
+  margin-bottom: 8px;
+  border-radius: 12px;
+  padding: 10px 12px 10px 12px;
+  flex-direction: column;
+}
+.clbl {
+  font-size: 14px;
+}
+.optrow {
+  flex-direction: row;
+  margin-top: 8px;
+  margin-bottom: 2px;
+}
+.opt {
+  height: 34px;
+  padding-left: 12px;
+  padding-right: 12px;
+  margin-right: 6px;
+  border-radius: 17px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.optt {
+  font-size: 14px;
+}
+.hint {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.about {
+  font-size: 15px;
+  margin-top: 4px;
+}
+.spacer {
+  width: 432px;
+  flex: 1;
+}
+
+
+/* 小米手环 9 Pro / 10 Pro（336×480）：0.78 缩放后字号偏小，统一放大并加高容器 */
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.back { font-size: 17px; }
+.h1 { font-size: 24px; }
+.clbl { font-size: 17px; }
+.opt { height: 42px; border-radius: 21px; }
+.optt { font-size: 17px; }
+.hint { font-size: 15px; }
+.about { font-size: 18px; }
+}
+</style>
