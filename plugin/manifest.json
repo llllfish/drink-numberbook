@@ -1,0 +1,24 @@
+{
+  "name": "饮品号码本助手",
+  "version": "1.01.0",
+  "description": "饮品号码本手机端：号码本/记录/我的 + 添加记录（仿手表UI）",
+  "author": "llllfish",
+  "website": "https://github.com/llllfish/drink-numberbook-data",
+  "icon": "",
+  "api_level": 5,
+  "wasi_version": 0,
+  "runtime": "javascript",
+  "entry": "backend/main.mjs",
+  "web_entry": "web/index.html",
+  "permissions": [
+    "device",
+    "thirdpartyapp",
+    "register_interconnect_recv",
+    "interconnect",
+    "clipboard.read",
+    "http-server",
+    "browser",
+    "clipboard.write"
+  ],
+  "storage_dirs": true
+}
