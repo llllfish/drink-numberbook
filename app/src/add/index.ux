@@ -1,0 +1,487 @@
+﻿<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <div class="backbtn" onclick="goBack"><text class="back" style="color: {{tk.muted}}">‹ 返回</text></div>
+      <text class="bname" style="color: {{tk.text}}">添加记录</text>
+      <text class="bcount" style="color: {{tk.muted}}">{{dateLabel}}</text>
+    </div>
+
+    <div class="body">
+      <div class="left">
+        <div class="brow">
+          <div for="(bi, b) in brandOpts" class="bchip" style="{{b.st}}" onclick="pickBrand(bi)">
+            <text class="bchipt" style="{{b.tst}}">{{b.name}}</text>
+          </div>
+        </div>
+        <div class="cats">
+          <div for="(ci, c) in cats" class="cat" style="{{c.st}}" onclick="pickCat(ci)">
+            <text class="catt" style="{{c.tst}}">{{c.name}}</text>
+          </div>
+        </div>
+        <list class="drinks">
+          <list-item type="item" for="{{drinks}}" class="ditem" onclick="pickDrink($idx)">
+            <div class="drow" style="{{$item.st}}">
+              <text class="dname" style="{{$item.tst}}">{{$item.name}}</text>
+            </div>
+          </list-item>
+        </list>
+      </div>
+
+      <div class="right">
+        <text class="rlabel" style="color: {{tk.muted}}">杯号（{{digits}} 位）</text>
+        <div class="boxes">
+          <div class="dbox" style="{{b0}}"><text class="dboxT" style="{{t0}}">{{d0}}</text></div>
+          <div class="dbox" style="{{b1}}"><text class="dboxT" style="{{t1}}">{{d1}}</text></div>
+          <div class="dbox" style="{{b2}}"><text class="dboxT" style="{{t2}}">{{d2}}</text></div>
+          <div if="{{digits === 4}}" class="dbox dbox4" style="{{b3}}"><text class="dboxT" style="{{t3}}">{{d3}}</text></div>
+        </div>
+        <div class="pad">
+          <div for="(ki, k) in keys" class="key" style="background-color: {{tk.card2}}" onclick="tapKey(k.k)">
+            <text class="keyT" style="color: {{tk.text}}">{{k.label}}</text>
+          </div>
+        </div>
+        <div class="daterow">
+          <div class="dbtn" style="background-color: {{tk.card2}}" onclick="dayMinus"><text class="dbtnT" style="color: {{tk.text2}}">−</text></div>
+          <text class="dtext" style="color: {{tk.text}}">{{dateLabel}}</text>
+          <div class="dbtn" style="{{plusSt}}" onclick="dayPlus"><text class="dbtnT" style="{{plusT}}">+</text></div>
+        </div>
+        <div class="save" style="{{saveSt}}" onclick="save"><text class="saveT" style="{{saveTst}}">保存</text></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+export default {
+  public: {
+    cup: '',
+    brand: ''
+  },
+
+  private: {
+    tk: {},
+    digits: 3,
+    brandOpts: [],
+    date: '',
+    dateLabel: '',
+    cats: [],
+    catIdx: 0,
+    drinks: [],
+    drink: '',
+    d0: '·', d1: '·', d2: '·', d3: '·',
+    b0: '', b1: '', b2: '', b3: '',
+    t0: '', t1: '', t2: '', t3: '',
+    keys: [
+      { k: '1', label: '1' }, { k: '2', label: '2' }, { k: '3', label: '3' },
+      { k: '4', label: '4' }, { k: '5', label: '5' }, { k: '6', label: '6' },
+      { k: '7', label: '7' }, { k: '8', label: '8' }, { k: '9', label: '9' },
+      { k: 'del', label: '←' }, { k: '0', label: '0' }, { k: 'clr', label: '清' }
+    ],
+    saveSt: '',
+    saveTst: '',
+    plusSt: '',
+    plusT: ''
+  },
+
+  onInit() {
+    const def = this.$app.$def
+    this.date = def.todayISO()
+    this.dateLabel = def.dateLabel(this.date)
+    this.tk = def.themeOf((def.settings || {}).theme)
+    this.brandId = this.brand || (def.settings || {}).brand || 'lk'
+    this.loadBrand(this.brandId)
+    this.paintDate()
+    if (this.cup) this.setDigits(String(this.cup))
+    this.paintDigits()
+  },
+
+  loadBrand(id) {
+    const def = this.$app.$def
+    this.brandId = id
+    const b = def.brandById(id)
+    this.digits = b.digits || 3
+    this.menu = def.menuOf(id)
+    const cats = [{ id: 'hot', name: '常用', items: this.menu.shortcuts.slice() }]
+    this.menu.categories.forEach((c) => {
+      cats.push({ id: c.id, name: c.name, items: c.items.slice() })
+    })
+    this._cats = cats
+    this.catIdx = 0
+    this.drink = ''
+    this.digitsVal = (this.digitsVal || '').slice(0, this.digits)
+    this.paintBrands()
+    this.paintCats()
+    this.pickCat(0)
+  },
+
+  paintBrands() {
+    const tk = this.tk || {}
+    const def = this.$app.$def
+    const arr = []
+    def.brands.forEach((b) => {
+      const on = b.id === this.brandId
+      arr.push({
+        name: b.short || b.name,
+        st: 'background-color:' + (on ? tk.accent : tk.pillBg),
+        tst: 'color:' + (on ? tk.onAccent : tk.pillText)
+      })
+    })
+    this.brandOpts = arr
+  },
+
+  pickBrand(i) {
+    const def = this.$app.$def
+    const b = def.brands[i]
+    if (!b || b.id === this.brandId) return
+    this.loadBrand(b.id)
+    this.paintDigits()
+    this.paintSave()
+  },
+
+  onShow() {
+    const def = this.$app.$def
+    def.loadSettings((s) => {
+      this.tk = def.themeOf(s.theme)
+      this.paintBrands()
+      this.paintCats()
+      this.pickCat(this.catIdx)
+      this.paintDigits()
+      this.paintDate()
+    })
+  },
+
+  paintCats() {
+    const tk = this.tk || {}
+    const arr = []
+    this._cats.forEach((c, i) => {
+      const on = i === this.catIdx
+      arr.push({
+        name: c.name,
+        st: 'background-color:' + (on ? tk.accent : tk.pillBg),
+        tst: 'color:' + (on ? tk.onAccent : tk.pillText)
+      })
+    })
+    this.cats = arr
+  },
+
+  pickCat(i) {
+    this.catIdx = i
+    this.paintCats()
+    const tk = this.tk || {}
+    const items = this._cats[i].items
+    const arr = []
+    items.forEach((name) => {
+      const on = name === this.drink
+      arr.push({
+        name: name,
+        st: 'background-color:' + (on ? tk.cellOnBg : tk.cardBg),
+        tst: 'color:' + (on ? tk.cellOnText : tk.text)
+      })
+    })
+    this.drinks = arr
+  },
+
+  pickDrink(i) {
+    const items = this._cats[this.catIdx].items
+    this.drink = items[i]
+    this.pickCat(this.catIdx)
+    this.paintSave()
+  },
+
+  setDigits(s) {
+    let d = ''
+    for (let i = 0; i < s.length && d.length < this.digits; i++) {
+      const ch = s.charAt(i)
+      if (ch >= '0' && ch <= '9') d += ch
+    }
+    this.digitsVal = d
+    this.paintDigits()
+  },
+
+  paintDigits() {
+    const tk = this.tk || {}
+    const d = this.digitsVal || ''
+    const val = (i) => (i < d.length ? d.charAt(i) : '·')
+    this.d0 = val(0)
+    this.d1 = val(1)
+    this.d2 = val(2)
+    this.d3 = val(3)
+    const box = (on) => 'background-color:' + (on ? tk.cellOnBg : tk.cellBg)
+    const txt = (on) => 'color:' + (on ? tk.cellOnText : tk.muted2)
+    this.b0 = box(d.length > 0); this.t0 = txt(d.length > 0)
+    this.b1 = box(d.length > 1); this.t1 = txt(d.length > 1)
+    this.b2 = box(d.length > 2); this.t2 = txt(d.length > 2)
+    this.b3 = box(d.length > 3); this.t3 = txt(d.length > 3)
+    this.paintSave()
+  },
+
+  paintSave() {
+    const tk = this.tk || {}
+    const ok = (this.digitsVal || '').length === this.digits && !!this.drink
+    this.saveSt = 'background-color:' + (ok ? tk.accent : tk.pillBg)
+    this.saveTst = 'color:' + (ok ? tk.onAccent : tk.muted)
+  },
+
+  tapKey(k) {
+    if (k === 'del') {
+      this.digitsVal = (this.digitsVal || '').slice(0, (this.digitsVal || '').length - 1)
+    } else if (k === 'clr') {
+      this.digitsVal = ''
+    } else if ((this.digitsVal || '').length < this.digits) {
+      this.digitsVal = (this.digitsVal || '') + k
+    }
+    this.paintDigits()
+  },
+
+  paintDate() {
+    const tk = this.tk || {}
+    const can = this.date < this.$app.$def.todayISO()
+    this.plusSt = 'background-color:' + (can ? tk.card2 : tk.pillBg)
+    this.plusT = 'color:' + (can ? tk.text2 : tk.muted2)
+  },
+
+  dayMinus() {
+    this.date = this.$app.$def.shiftDate(this.date, -1)
+    this.dateLabel = this.$app.$def.dateLabel(this.date)
+    this.paintDate()
+  },
+
+  dayPlus() {
+    if (this.date >= this.$app.$def.todayISO()) return
+    this.date = this.$app.$def.shiftDate(this.date, 1)
+    this.dateLabel = this.$app.$def.dateLabel(this.date)
+    this.paintDate()
+  },
+
+  save() {
+    const d = this.digitsVal || ''
+    if (d.length !== this.digits || !this.drink) return
+    const def = this.$app.$def
+    if (this.date > def.todayISO()) {
+      this.date = def.todayISO()
+      this.dateLabel = def.dateLabel(this.date)
+    }
+    def.addRecord({ cup: d, drink: this.drink, date: this.date, brand: this.brandId }, () => {
+      router.back()
+    })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.backbtn {
+  height: 28px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 14px;
+  padding-right: 10px;
+}
+.back {
+  font-size: 14px;
+}
+.bname {
+  font-size: 16px;
+  font-weight: bold;
+}
+.bcount {
+  font-size: 13px;
+}
+.body {
+  width: 432px;
+  flex: 1;
+  flex-direction: row;
+}
+.left {
+  width: 222px;
+  flex: 1;
+  flex-direction: column;
+  padding-left: 12px;
+  padding-top: 4px;
+}
+.brow {
+  flex-direction: row;
+  margin-bottom: 2px;
+}
+.bchip {
+  height: 28px;
+  padding-left: 12px;
+  padding-right: 12px;
+  margin-right: 5px;
+  border-radius: 14px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.bchipt {
+  font-size: 13px;
+  font-weight: bold;
+}
+.cats {
+  width: 204px;
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.cat {
+  height: 28px;
+  padding-left: 9px;
+  padding-right: 9px;
+  margin-right: 4px;
+  margin-bottom: 4px;
+  border-radius: 14px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.catt {
+  font-size: 13px;
+}
+.drinks {
+  width: 210px;
+  flex: 1;
+}
+.ditem {
+  width: 210px;
+  height: 34px;
+}
+.drow {
+  width: 204px;
+  height: 32px;
+  border-radius: 7px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 8px;
+  margin-bottom: 2px;
+}
+.dname {
+  font-size: 15px;
+}
+
+.right {
+  width: 210px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 4px;
+}
+.rlabel {
+  font-size: 13px;
+}
+.boxes {
+  flex-direction: row;
+  margin-top: 4px;
+}
+.dbox {
+  width: 50px;
+  height: 50px;
+  margin-right: 4px;
+  border-radius: 10px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.dbox4 {
+  width: 44px;
+  height: 46px;
+}
+.dboxT {
+  font-size: 26px;
+  font-weight: bold;
+}
+.pad {
+  width: 190px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.key {
+  width: 58px;
+  height: 34px;
+  margin: 2px;
+  border-radius: 8px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.keyT {
+  font-size: 17px;
+}
+.daterow {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 6px;
+  height: 32px;
+}
+.dbtn {
+  width: 30px;
+  height: 28px;
+  border-radius: 8px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.dbtnT {
+  font-size: 16px;
+}
+.dtext {
+  width: 96px;
+  font-size: 15px;
+  text-align: center;
+}
+.save {
+  width: 176px;
+  height: 40px;
+  margin-top: 8px;
+  border-radius: 12px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.saveT {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+
+/* 小米手环 9 Pro / 10 Pro（336×480）：0.78 缩放后字号偏小，统一放大并加高容器 */
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.back { font-size: 17px; }
+.bname { font-size: 19px; }
+.bcount { font-size: 16px; }
+.bchip { height: 34px; border-radius: 17px; }
+.bchipt { font-size: 16px; }
+.cat { height: 34px; border-radius: 17px; }
+.catt { font-size: 16px; }
+.ditem { height: 38px; }
+.drow { height: 36px; }
+.dname { font-size: 18px; }
+.rlabel { font-size: 16px; }
+.dboxT { font-size: 30px; }
+.key { height: 38px; }
+.keyT { font-size: 21px; }
+.daterow { height: 38px; }
+.dbtn { width: 34px; height: 32px; }
+.dbtnT { font-size: 19px; }
+.dtext { width: 104px; font-size: 18px; }
+.save { height: 46px; }
+.saveT { font-size: 19px; }
+}
+</style>
