@@ -1,0 +1,44 @@
+.page {
+  width: 432px;
+  height: 100%;
+  flex-direction: column;
+}
+
+/* bottom tabs */
+.tabs {
+  width: 432px;
+  height: 38px;
+  flex-direction: row;
+  align-items: center;
+}
+.tab {
+  width: 144px;
+  height: 38px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.tabt {
+  font-size: 13px;
+}
+
+/* number cell (颜色由主题 inline style 控制) */
+.cell {
+  width: 39px;
+  height: 28px;
+  margin-right: 2px;
+  margin-bottom: 2px;
+  border-radius: 6px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.num {
+  font-size: 13px;
+}
+
+/* 小米手环 9 Pro / 10 Pro（336×480） */
+@media screen and (max-width: 400px) {
+.tabt { font-size: 16px; }
+.num { font-size: 16px; }
+}
