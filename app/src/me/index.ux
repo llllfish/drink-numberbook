@@ -1,0 +1,190 @@
+﻿<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <text class="h1" style="color: {{tk.text}}">我的</text>
+      <text class="bcount" style="color: {{tk.muted}}">瑞幸号码本 v1.0</text>
+    </div>
+
+    <div class="card statcard" style="background-color: {{tk.cardBg}}" onclick="goBrands">
+      <div class="statrow">
+        <div class="statcol-l">
+          <text class="big" style="color: {{tk.accentText}}">{{total}}</text>
+          <text class="bigunit" style="color: {{tk.muted}}">条记录</text>
+        </div>
+        <div class="statcol-r">
+          <text class="statline" style="color: {{tk.text}}">本月 {{monthCount}} 杯</text>
+          <text class="statsub" style="color: {{tk.muted}}">{{collected}} 个号码 · 品牌统计 ›</text>
+        </div>
+      </div>
+    </div>
+
+    <div class="card rowcard" style="background-color: {{tk.cardBg}}" onclick="goConnect">
+      <text class="clbl" style="color: {{tk.text}}">连接同步</text>
+      <text class="cval2" style="color: {{tk.muted}}">手机插件 · 菜单更新/改名 ›</text>
+    </div>
+
+    <div class="card rowcard" style="background-color: {{tk.cardBg}}" onclick="goSettings">
+      <text class="clbl" style="color: {{tk.text}}">设置</text>
+      <text class="cval2" style="color: {{tk.muted}}">号码本样式 · 背景 ›</text>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="tabs" style="background-color: {{tk.bar}}">
+      <div class="tab" onclick="goBook"><text class="tabt" style="color: {{tk.muted}}">号码本</text></div>
+      <div class="tab" onclick="goRecords"><text class="tabt" style="color: {{tk.muted}}">记录</text></div>
+      <div class="tab"><text class="tabt" style="color: {{tk.accentText}}">我的</text></div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+export default {
+  private: {
+    tk: {},
+    collected: 0,
+    total: 0,
+    monthCount: 0
+  },
+
+  onInit() {
+    this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onShow() {
+    const def = this.$app.$def
+    def.loadSettings((s) => {
+      this.tk = def.themeOf(s.theme)
+    })
+    def.loadRecords((recs) => {
+      this.total = recs.length
+      const set = {}
+      recs.forEach((r) => { set[r.cup] = 1 })
+      let cnt = 0
+      for (const k in set) { cnt++ }
+      this.collected = cnt
+      const prefix = def.todayISO().slice(0, 7)
+      this.monthCount = recs.filter((r) => (r.date || '').slice(0, 7) === prefix).length
+    })
+  },
+
+  goBrands() {
+    router.push({ uri: 'brands' })
+  },
+
+  goConnect() {
+    router.push({ uri: 'connect' })
+  },
+
+  goSettings() {
+    router.push({ uri: 'settings' })
+  },
+
+  goBook() {
+    router.replace({ uri: 'book' })
+  },
+
+  goRecords() {
+    router.replace({ uri: 'records' })
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.h1 {
+  font-size: 22px;
+  font-weight: bold;
+}
+.bcount {
+  font-size: 13px;
+}
+
+.card {
+  width: 404px;
+  margin-left: 14px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  padding: 12px 14px 12px 14px;
+  flex-direction: column;
+}
+.statcard {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.statrow {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+.statcol-l {
+  flex-direction: row;
+  align-items: flex-end;
+}
+.big {
+  font-size: 38px;
+  font-weight: bold;
+}
+.bigunit {
+  font-size: 14px;
+  margin-left: 6px;
+  margin-bottom: 6px;
+}
+.statcol-r {
+  flex-direction: column;
+  align-items: flex-end;
+}
+.statline {
+  font-size: 15px;
+}
+.statsub {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.rowcard {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding-top: 0px;
+  padding-bottom: 0px;
+}
+.clbl {
+  font-size: 15px;
+}
+.cval2 {
+  font-size: 13px;
+}
+.spacer {
+  width: 432px;
+  flex: 1;
+}
+
+
+/* 小米手环 9 Pro / 10 Pro（336×480）：0.78 缩放后字号偏小，统一放大并加高容器 */
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.h1 { font-size: 30px; }
+.bcount { font-size: 16px; }
+.big { font-size: 46px; }
+.bigunit { font-size: 17px; }
+.statline { font-size: 19px; }
+.statsub { font-size: 16px; }
+.rowcard { height: 56px; }
+.clbl { font-size: 18px; }
+.cval2 { font-size: 16px; }
+}
+</style>
