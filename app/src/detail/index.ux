@@ -1,0 +1,316 @@
+﻿<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <div class="backbtn" onclick="goBack"><text class="back" style="color: {{tk.muted}}">‹ 返回</text></div>
+      <text class="bname" style="color: {{tk.text}}">号码详情</text>
+      <text class="bcount" style="color: {{tk.muted}}"></text>
+    </div>
+
+    <div if="{{!found}}" class="miss">
+      <text class="misst" style="color: {{tk.muted}}">没有 {{cup}} 的记录</text>
+    </div>
+
+    <div if="{{found}}" class="detail">
+      <div class="hero">
+        <div class="bigchip" style="background-color: {{tk.cellOnBg}}"><text class="bigcup" style="color: {{tk.cellOnText}}">{{cup}}</text></div>
+        <div class="herotxt">
+          <text class="heroline" style="color: {{tk.text}}">共 {{cnt}} 条记录</text>
+          <text class="herosub" style="color: {{tk.muted}}">{{brandName}} · 最近 {{lastDate}}</text>
+        </div>
+      </div>
+      <list class="rlist">
+        <list-item type="item" for="{{rows}}" class="ritem">
+          <div class="rrow" style="background-color: {{tk.cardBg}}">
+            <text class="rdrink" style="color: {{tk.text}}">{{$item.drink}}</text>
+            <text class="rdate" style="color: {{tk.muted}}">{{$item.dateLabel}}</text>
+          </div>
+        </list-item>
+      </list>
+      <div class="btnrow">
+        <div class="btn" style="background-color: {{tk.delBg}}" onclick="askDel"><text class="btnT" style="color: {{tk.delText}}">删除</text></div>
+        <div class="btn" style="background-color: {{tk.accent}}" onclick="addMore"><text class="btnT" style="color: {{tk.onAccent}}">＋ 再加一杯</text></div>
+      </div>
+    </div>
+
+    <div if="{{showDel}}" class="mask">
+      <div class="dialog" style="background-color: {{tk.cardBg}}">
+        <text class="dtitle" style="color: {{tk.text}}">删除 {{cup}} ？</text>
+        <text class="dmsg" style="color: {{tk.muted}}">该号码下共 {{cnt}} 条记录将一并删除</text>
+        <div class="dbtns">
+          <div class="dbtn" style="background-color: {{tk.card2}}" onclick="cancelDel"><text class="dbtnT" style="color: {{tk.text}}">取消</text></div>
+          <div class="dbtn" style="background-color: {{tk.delBg}}" onclick="doDel"><text class="dbtnT" style="color: {{tk.delText}}">删除</text></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+export default {
+  public: {
+    cup: '',
+    brand: ''
+  },
+  private: {
+    tk: {},
+    found: false,
+    brandName: '',
+    cnt: 0,
+    lastDate: '',
+    rows: [],
+    showDel: false
+  },
+
+  onInit() {
+    this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onShow() {
+    const def = this.$app.$def
+    def.loadSettings((s) => {
+      this.tk = def.themeOf(s.theme)
+    })
+    this.load()
+  },
+
+  load() {
+    const def = this.$app.$def
+    def.loadRecords((recs) => {
+      const br = this.brand
+      const hit = recs.filter((r) => r.cup === this.cup && (!br || (r.brand || 'lk') === br)).slice().sort((a, b) => {
+        const da = a.date || ''
+        const db = b.date || ''
+        if (da !== db) return da < db ? 1 : -1
+        return (b.ts || 0) - (a.ts || 0)
+      })
+      if (hit.length === 0) {
+        this.found = false
+        this.rows = []
+        return
+      }
+      this.found = true
+      const bid = this.brand || hit[0].brand || 'lk'
+      this.brandName = def.brandById(bid).name
+      this.cnt = hit.length
+      this.lastDate = def.dateLabel(hit[0].date)
+      this.rows = hit.map((r) => ({ drink: r.drink, dateLabel: def.dateLabel(r.date) }))
+    })
+  },
+
+  askDel() {
+    this.showDel = true
+  },
+
+  cancelDel() {
+    this.showDel = false
+  },
+
+  doDel() {
+    const def = this.$app.$def
+    this.showDel = false
+    def.deleteCup(this.cup, this.brand, () => {
+      router.back()
+    })
+  },
+
+  addMore() {
+    router.push({ uri: 'add', params: { cup: this.cup, brand: this.brand } })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.backbtn {
+  height: 28px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 14px;
+  padding-right: 10px;
+}
+.back {
+  font-size: 14px;
+}
+.bname {
+  font-size: 16px;
+  font-weight: bold;
+}
+.bcount {
+  font-size: 13px;
+}
+.miss {
+  width: 432px;
+  height: 200px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.misst {
+  font-size: 16px;
+}
+.detail {
+  width: 432px;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+}
+.hero {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 6px;
+  margin-bottom: 8px;
+}
+.bigchip {
+  width: 96px;
+  height: 96px;
+  border-radius: 22px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.bigcup {
+  font-size: 34px;
+  font-weight: bold;
+}
+.herotxt {
+  flex-direction: column;
+  margin-left: 14px;
+}
+.heroline {
+  font-size: 18px;
+  font-weight: bold;
+}
+.herosub {
+  font-size: 14px;
+  margin-top: 4px;
+}
+.rlist {
+  width: 432px;
+  flex: 1;
+}
+.ritem {
+  width: 432px;
+  height: 52px;
+}
+.rrow {
+  width: 404px;
+  height: 44px;
+  margin-left: 14px;
+  border-radius: 10px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.rdrink {
+  font-size: 16px;
+  width: 240px;
+}
+.rdate {
+  font-size: 13px;
+}
+.btnrow {
+  flex-direction: row;
+  margin-bottom: 10px;
+}
+.btn {
+  width: 168px;
+  height: 44px;
+  margin-left: 6px;
+  margin-right: 6px;
+  border-radius: 22px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.btnT {
+  font-size: 16px;
+  font-weight: bold;
+}
+.mask {
+  position: absolute;
+  left: 0px;
+  top: 0px;
+  width: 432px;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.55);
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.dialog {
+  width: 320px;
+  border-radius: 16px;
+  padding: 16px 16px 14px 16px;
+  flex-direction: column;
+  align-items: center;
+}
+.dtitle {
+  font-size: 18px;
+  font-weight: bold;
+}
+.dmsg {
+  font-size: 14px;
+  margin-top: 8px;
+  text-align: center;
+}
+.dbtns {
+  flex-direction: row;
+  margin-top: 14px;
+}
+.dbtn {
+  width: 124px;
+  height: 40px;
+  margin-left: 6px;
+  margin-right: 6px;
+  border-radius: 20px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.dbtnT {
+  font-size: 15px;
+  font-weight: bold;
+}
+
+
+/* 小米手环 9 Pro / 10 Pro（336×480）：0.78 缩放后字号偏小，统一放大并加高容器 */
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.back { font-size: 17px; }
+.bname { font-size: 19px; }
+.misst { font-size: 19px; }
+.bigchip { width: 112px; height: 100px; }
+.bigcup { font-size: 34px; }
+.heroline { font-size: 22px; }
+.herosub { font-size: 17px; }
+.ritem { height: 60px; }
+.rrow { height: 52px; }
+.rdrink { font-size: 19px; }
+.rdate { font-size: 16px; }
+.btn { height: 50px; }
+.btnT { font-size: 19px; }
+.dtitle { font-size: 22px; }
+.dmsg { font-size: 17px; }
+.dbtn { width: 132px; height: 48px; }
+.dbtnT { font-size: 18px; }
+}
+</style>
