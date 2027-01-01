@@ -1,0 +1,804 @@
+﻿<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <div class="brand" style="background-color: {{tk.chipBg}}" onclick="goBrands">
+        <text class="bdot" style="color: {{tk.accent}}">●</text>
+        <text class="bname" style="color: {{tk.text}}">{{bshort}}</text>
+        <text class="bchev" style="color: {{tk.muted}}">›</text>
+      </div>
+      <text class="bcount" style="color: {{tk.muted}}">{{collected}}/{{btotal}} 已入册</text>
+    </div>
+
+    <div class="titlerow">
+      <text class="h1" style="color: {{tk.text}}">{{bshort}}号码本</text>
+      <text class="subtitle" style="color: {{tk.muted}}">{{rangeAll}} · 共 {{recTotal}} 条记录</text>
+    </div>
+
+    <div class="filters">
+      <div class="pill" style="{{stAll}}" onclick="setFilter('all')"><text class="pillt" style="{{stAllT}}">全部</text></div>
+      <div if="{{style !== 'A'}}" class="pill" style="{{stLit}}" onclick="setFilter('lit')"><text class="pillt" style="{{stLitT}}">已点亮</text></div>
+      <div class="pill" style="{{stSp}}" onclick="setFilter('sp')"><text class="pillt" style="{{stSpT}}">特殊</text></div>
+      <div class="plus" style="background-color: {{tk.accent}}" onclick="goAdd"><text class="plusT" style="color: {{tk.onAccent}}">＋</text></div>
+    </div>
+
+    <!-- C: 分页视图 每页 100 个 -->
+    <div if="{{showC}}" class="cwrap">
+      <div if="{{gpages > 1}}" class="pagebar groupbar">
+        <div class="arrow" style="background-color: {{tk.card2}}" onclick="prevGroup"><text class="arrowT" style="color: {{tk.text2}}">‹</text></div>
+        <text class="gname" style="color: {{tk.accentText}}">{{glabel}}</text>
+        <text class="pnum" style="color: {{tk.muted}}">{{grange}}</text>
+        <div class="arrow" style="background-color: {{tk.card2}}" onclick="nextGroup"><text class="arrowT" style="color: {{tk.text2}}">›</text></div>
+      </div>
+      <div class="pagebar">
+        <div class="arrow" style="background-color: {{tk.card2}}" onclick="prevPage"><text class="arrowT" style="color: {{tk.text2}}">‹</text></div>
+        <text class="prange" style="color: {{tk.text}}">{{range}}</text>
+        <text class="pnum" style="color: {{tk.muted}}">{{pnum}}</text>
+        <div class="arrow" style="background-color: {{tk.card2}}" onclick="nextPage"><text class="arrowT" style="color: {{tk.text2}}">›</text></div>
+      </div>
+      <list class="cgrid">
+        <list-item type="item" for="{{crows}}" class="crow">
+          <div class="crowin">
+            <div for="cell in $item.cells" class="ccell" style="{{cell.st}}" onclick="tapCell(cell.n)">
+              <text class="cnum" style="{{cell.tst}}">{{cell.n}}</text>
+            </div>
+          </div>
+        </list-item>
+      </list>
+    </div>
+
+    <!-- B: 增量长滚动 -->
+    <div if="{{showB}}" class="bwrap">
+      <list class="blist" onscrollbottom="moreB">
+        <list-item type="item" for="{{brows}}" class="brow">
+          <div class="browin">
+            <div for="cell in $item.cells" class="cell bcell" style="{{cell.st}}" onclick="tapCell(cell.n)">
+              <text class="num" style="{{cell.tst}}">{{cell.n}}</text>
+            </div>
+          </div>
+        </list-item>
+      </list>
+      <div class="bmore" style="background-color: {{tk.cardBg}}" onclick="moreB"><text class="bmoreT" style="color: {{tk.accentText}}">{{moreLabel}}</text></div>
+    </div>
+
+    <!-- 已点亮清单 -->
+    <div if="{{showCol}}" class="lwrap">
+      <list class="clist">
+        <list-item type="item" for="{{arows}}" class="arow" onclick="tapCell($item.cup)">
+          <div class="arowin" style="background-color: {{tk.cardBg}}">
+            <div class="achip" style="background-color: {{tk.cellOnBg}}"><text class="achipT" style="color: {{tk.cellOnText}}">{{$item.cup}}</text></div>
+            <div class="acol">
+              <text class="adrink" style="color: {{tk.text}}">{{$item.drink}}</text>
+              <text class="adate" style="color: {{tk.muted}}">{{$item.dateLabel}}</text>
+            </div>
+          </div>
+        </list-item>
+      </list>
+    </div>
+
+    <!-- 特殊号清单（每页 10 个） -->
+    <div if="{{showSp}}" class="lwrap">
+      <div class="pagebar">
+        <div class="arrow" style="background-color: {{tk.card2}}" onclick="spPrev"><text class="arrowT" style="color: {{tk.text2}}">‹</text></div>
+        <text class="prange" style="color: {{tk.text}}">特殊号 {{spPage}}/{{spPages}}</text>
+        <text class="pnum" style="color: {{tk.muted}}">共 {{spTotal}} 个</text>
+        <div class="arrow" style="background-color: {{tk.card2}}" onclick="spNext"><text class="arrowT" style="color: {{tk.text2}}">›</text></div>
+      </div>
+      <list class="slist">
+        <list-item type="item" for="{{srows}}" class="srow" onclick="tapCell($item.n)">
+          <div class="srowin" style="background-color: {{tk.cardBg}}">
+            <div class="achip" style="{{$item.chipSt}}"><text class="achipT" style="{{$item.chipTst}}">{{$item.n}}</text></div>
+            <text class="sname" style="color: {{tk.text}}">{{$item.label}}</text>
+            <text class="ssub" style="color: {{tk.muted}}">{{$item.sub}}</text>
+          </div>
+        </list-item>
+      </list>
+    </div>
+
+    <div class="tabs" style="background-color: {{tk.bar}}">
+      <div class="tab"><text class="tabt" style="color: {{tk.accentText}}">号码本</text></div>
+      <div class="tab" onclick="goRecords"><text class="tabt" style="color: {{tk.muted}}">记录</text></div>
+      <div class="tab" onclick="goMe"><text class="tabt" style="color: {{tk.muted}}">我的</text></div>
+    </div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+function padN(n, w) {
+  let s = '' + n
+  while (s.length < w) s = '0' + s
+  return s
+}
+
+export default {
+  public: {
+    flt: ''
+  },
+  private: {
+    tk: {},
+    stAll: '', stAllT: '', stLit: '', stLitT: '', stSp: '', stSpT: '',
+    style: 'C',
+    brandId: 'lk',
+    bshort: '瑞幸',
+    btotal: 1000,
+    digits: 3,
+    rangeAll: '000-999',
+    recTotal: 0,
+    moreLabel: '',
+    page: 1,
+    pages: 10,
+    gpages: 1,
+    glabel: '',
+    grange: '',
+    filter: 'all',
+    collected: 0,
+    range: '000-099',
+    pnum: '1/10',
+    crows: [],
+    brows: [],
+    arows: [],
+    srows: [],
+    spPage: 1,
+    spPages: 1,
+    spTotal: 0,
+    showC: true,
+    showB: false,
+    showCol: false,
+    showSp: false
+  },
+
+  onInit() {
+    this._set = {}
+    this._recs = []
+    this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onShow() {
+    this.refresh()
+  },
+
+  refresh() {
+    const def = this.$app.$def
+    this.filter = this.flt || 'all'
+    def.loadSettings((s) => {
+      this.tk = def.themeOf(s.theme)
+      this.style = s.style || 'C'
+      this.brandId = s.brand || 'lk'
+      if (this._lastBrand && this._lastBrand !== this.brandId) {
+        this.flt = ''
+        this.filter = 'all'
+      }
+      this._lastBrand = this.brandId
+      const b = def.brandById(this.brandId)
+      this.bshort = b.short || b.name
+      this.digits = b.digits || 3
+      this.btotal = b.total || 1000
+      this.pages = Math.ceil(this.btotal / 100)
+      this.gpages = Math.ceil(this.btotal / 1000)
+      this.rangeAll = padN(0, this.digits) + '-' + padN(this.btotal - 1, this.digits)
+      // 特殊号集合（按位数）
+      const sp = []
+      for (let i = 0; i < 10; i++) {
+        let x = ''
+        for (let j = 0; j < this.digits; j++) x += i
+        sp.push(x)
+      }
+      this._love = this.digits === 3 ? { '520': 1, '521': 1 } : { '0520': 1, '0521': 1 }
+      Object.keys(this._love).forEach((k) => { sp.push(k) })
+      sp.sort()
+      this._specials = sp
+      this.page = s.page || 1
+      if (this.page < 1) this.page = 1
+      if (this.page > this.pages) this.page = this.pages
+      if (this.style === 'A' && this.filter === 'lit') this.filter = 'all'
+      this.paintPills()
+      def.loadRecords((recs) => {
+        this._recs = recs
+        const set = {}
+        let cnt = 0
+        recs.forEach((r) => {
+          if ((r.brand || 'lk') === this.brandId) {
+            set[r.cup] = r
+            cnt++
+          }
+        })
+        this._set = set
+        this.recTotal = cnt
+        let u = 0
+        for (const k in set) { u++ }
+        this.collected = u
+        this.rebuild()
+      })
+    })
+  },
+
+  paintPills() {
+    const tk = this.tk || {}
+    const f = this.filter
+    this.stAll = 'background-color:' + (f === 'all' ? tk.accent : tk.pillBg)
+    this.stAllT = 'color:' + (f === 'all' ? tk.onAccent : tk.pillText)
+    this.stLit = 'background-color:' + (f === 'lit' ? tk.accent : tk.pillBg)
+    this.stLitT = 'color:' + (f === 'lit' ? tk.onAccent : tk.pillText)
+    this.stSp = 'background-color:' + (f === 'sp' ? tk.accent : tk.pillBg)
+    this.stSpT = 'color:' + (f === 'sp' ? tk.onAccent : tk.pillText)
+  },
+
+  rebuild() {
+    let view = 'c'
+    if (this.filter === 'sp') view = 'special'
+    else if (this.style === 'A') view = 'collected'
+    else if (this.filter === 'lit') view = 'collected'
+    else if (this.style === 'B') view = 'b'
+
+    this.showC = view === 'c'
+    this.showB = view === 'b'
+    this.showCol = view === 'collected'
+    this.showSp = view === 'special'
+
+    if (view === 'collected') this.buildA()
+    else if (view === 'special') this.buildS()
+    else if (view === 'b') this.buildB()
+    else {
+      this.updatePageLabel()
+      this.buildCells()
+    }
+  },
+
+  updatePageLabel() {
+    const base = (this.page - 1) * 100
+    this.range = padN(base, this.digits) + '-' + padN(base + 99, this.digits)
+    const gi = Math.floor((this.page - 1) / 10)
+    const pi = (this.page - 1) % 10 + 1
+    this.pnum = pi + '/10'
+    // 4 位号：按千位分组显示 1XXX（1000-1999）
+    if (this.gpages > 1) {
+      const gs = gi * 1000
+      this.glabel = gi + 'XXX'
+      this.grange = padN(gs, this.digits) + '-' + padN(gs + 999, this.digits)
+    } else {
+      this.glabel = ''
+      this.grange = ''
+    }
+  },
+
+  prevGroup() {
+    if (this.page <= 10) return
+    this.page = (Math.floor((this.page - 1) / 10) - 1) * 10 + 1
+    this.savePage()
+    this.updatePageLabel()
+    this.buildCells()
+  },
+
+  nextGroup() {
+    const gi = Math.floor((this.page - 1) / 10)
+    if (gi + 1 >= this.gpages) return
+    this.page = (gi + 1) * 10 + 1
+    this.savePage()
+    this.updatePageLabel()
+    this.buildCells()
+  },
+
+  kindOf(n) {
+    if (this._love && this._love[n]) return 'love'
+    let same = true
+    for (let i = 1; i < n.length; i++) {
+      if (n.charAt(i) !== n.charAt(0)) same = false
+    }
+    return same ? 'triple' : ''
+  },
+
+  cellOf(n) {
+    const tk = this.tk || {}
+    const set = this._set || {}
+    const kind = this.kindOf(n)
+    let bg = tk.cellBg
+    let fg = tk.cellText
+    if (kind === 'love') { bg = tk.loveBg; fg = tk.loveText }
+    else if (kind === 'triple') { bg = tk.cellSpBg; fg = tk.cellSpText }
+    if (set[n]) { bg = tk.cellOnBg; fg = tk.cellOnText }
+    return { n: n, st: 'background-color:' + bg, tst: 'color:' + fg }
+  },
+
+  // 分帧把 rows 逐段塞给 list
+  pump(key, rows, size) {
+    const tk = 'tk' + key
+    this[tk] = (this[tk] || 0) + 1
+    const tok = this[tk]
+    let idx = 0
+    this[key] = []
+    const step = () => {
+      if (tok !== this[tk]) return
+      if (idx >= rows.length) {
+        if (key === 'brows') this.browsBusy = false
+        return
+      }
+      const take = rows.slice(idx, idx + size)
+      idx = idx + take.length
+      this[key] = this[key].concat(take)
+      if (idx < rows.length) {
+        setTimeout(step, 30)
+      } else if (key === 'brows') {
+        this.browsBusy = false
+      }
+    }
+    step()
+  },
+
+  buildCells() {
+    const base = (this.page - 1) * 100
+    const rows = []
+    for (let r = 0; r < 17; r++) {
+      const rr = []
+      for (let c = 0; c < 6; c++) {
+        const i = r * 6 + c
+        if (i < 100 && base + i < this.btotal) rr.push(this.cellOf(padN(base + i, this.digits)))
+      }
+      rows.push({ key: 'r' + r, cells: rr })
+    }
+    this.pump('crows', rows, 2)
+  },
+
+  _genB(from, to) {
+    const rows = []
+    for (let r = from; r < to && r * 6 < this.btotal; r++) {
+      const cells = []
+      for (let i = r * 6; i < r * 6 + 6 && i < this.btotal; i++) {
+        cells.push(this.cellOf(padN(i, this.digits)))
+      }
+      rows.push({ key: 'b' + r, cells: cells })
+    }
+    return rows
+  },
+
+  _bLabel() {
+    const n = this._bCount * 6
+    this.moreLabel = n >= this.btotal ? '已到 ' + padN(this.btotal - 1, this.digits) : ('加载更多 ' + padN(n, this.digits) + '-' + padN(Math.min(n + 101, this.btotal - 1), this.digits))
+  },
+
+  buildB() {
+    this._bCount = 17
+    this.browsBusy = true
+    this.pump('brows', this._genB(0, 17), 2)
+    this._bLabel()
+  },
+
+  appendRows(rows, size) {
+    this.tka = (this.tka || 0) + 1
+    const tok = this.tka
+    let idx = 0
+    const step = () => {
+      if (tok !== this.tka) { this.browsBusy = false; return }
+      if (idx >= rows.length) { this.browsBusy = false; return }
+      const take = rows.slice(idx, idx + size)
+      idx = idx + take.length
+      this.brows = this.brows.concat(take)
+      if (idx < rows.length) setTimeout(step, 30)
+      else this.browsBusy = false
+    }
+    step()
+  },
+
+  moreB() {
+    if (!this.showB || this.browsBusy) return
+    if (this._bCount * 6 >= this.btotal) return
+    const add = this._genB(this._bCount, this._bCount + 17)
+    if (add.length === 0) return
+    this._bCount = this._bCount + add.length
+    this.browsBusy = true
+    this.appendRows(add, 2)
+    this._bLabel()
+  },
+
+  buildA() {
+    const set = this._set || {}
+    const def = this.$app.$def
+    const arr = []
+    for (const k in set) {
+      const r = set[k]
+      arr.push({ cup: k, drink: r.drink, dateLabel: def.dateLabel(r.date), ts: r.ts || 0 })
+    }
+    arr.sort((a, b) => b.ts - a.ts)
+    this.arows = arr
+  },
+
+  buildS() {
+    const tk = this.tk || {}
+    const set = this._set || {}
+    const def = this.$app.$def
+    const SPECIALS = this._specials || []
+    this.spTotal = SPECIALS.length
+    this.spPages = Math.ceil(SPECIALS.length / 10)
+    if (this.spPage < 1) this.spPage = 1
+    if (this.spPage > this.spPages) this.spPage = this.spPages
+    const start = (this.spPage - 1) * 10
+    const rows = []
+    SPECIALS.slice(start, start + 10).forEach((n) => {
+      const kind = this.kindOf(n)
+      const r = set[n]
+      let bg = tk.cellSpBg
+      let fg = tk.cellSpText
+      let name = '豹子号'
+      if (kind === 'love') { bg = tk.loveBg; fg = tk.loveText; name = '爱情号' }
+      if (r) { bg = tk.cellOnBg; fg = tk.cellOnText }
+      rows.push({
+        n: n,
+        chipSt: 'background-color:' + bg,
+        chipTst: 'color:' + fg,
+        label: r ? r.drink : name,
+        sub: r ? def.dateLabel(r.date) : '点一下添加'
+      })
+    })
+    this.srows = rows
+  },
+
+  spPrev() {
+    if (this.spPage <= 1) return
+    this.spPage = this.spPage - 1
+    this.buildS()
+  },
+
+  spNext() {
+    if (this.spPage >= this.spPages) return
+    this.spPage = this.spPage + 1
+    this.buildS()
+  },
+
+  setFilter(f) {
+    if (f === this.filter) return
+    router.replace({ uri: 'book', params: { flt: f } })
+  },
+
+  prevPage() {
+    if (this.page <= 1) return
+    this.page = this.page - 1
+    this.savePage()
+    this.updatePageLabel()
+    this.buildCells()
+  },
+
+  nextPage() {
+    if (this.page >= this.pages) return
+    this.page = this.page + 1
+    this.savePage()
+    this.updatePageLabel()
+    this.buildCells()
+  },
+
+  savePage() {
+    const def = this.$app.$def
+    def.saveSettings({ style: this.style, page: this.page, brand: this.brandId })
+  },
+
+  tapCell(n) {
+    const set = this._set || {}
+    if (set[n]) {
+      router.push({ uri: 'detail', params: { cup: n, brand: this.brandId } })
+    } else {
+      router.push({ uri: 'add', params: { cup: n, brand: this.brandId } })
+    }
+  },
+
+  goAdd() {
+    router.push({ uri: 'add', params: { cup: '', brand: this.brandId } })
+  },
+
+  goBrands() {
+    router.push({ uri: 'brands', params: { pick: '1' } })
+  },
+
+  goRecords() {
+    router.replace({ uri: 'records' })
+  },
+
+  goMe() {
+    router.replace({ uri: 'me' })
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.brand {
+  height: 28px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 10px;
+  padding-right: 10px;
+  border-radius: 14px;
+}
+.bdot {
+  font-size: 12px;
+  margin-right: 4px;
+}
+.bname {
+  font-size: 14px;
+  font-weight: bold;
+}
+.bchev {
+  font-size: 11px;
+  margin-left: 4px;
+}
+.bcount {
+  font-size: 13px;
+}
+
+.titlerow {
+  width: 432px;
+  height: 44px;
+  flex-direction: column;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+.h1 {
+  font-size: 22px;
+  font-weight: bold;
+}
+.subtitle {
+  font-size: 13px;
+  margin-top: 1px;
+}
+
+.filters {
+  width: 432px;
+  height: 32px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+.pill {
+  height: 28px;
+  padding-left: 10px;
+  padding-right: 10px;
+  margin-right: 5px;
+  border-radius: 14px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.pillt {
+  font-size: 14px;
+}
+.plus {
+  width: 44px;
+  height: 28px;
+  border-radius: 14px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.plusT {
+  font-size: 16px;
+  font-weight: bold;
+}
+
+.cwrap {
+  width: 432px;
+  flex: 1;
+  flex-direction: column;
+}
+.pagebar {
+  width: 432px;
+  height: 30px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+.arrow {
+  width: 40px;
+  height: 26px;
+  border-radius: 13px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.arrowT {
+  font-size: 18px;
+}
+.prange {
+  font-size: 16px;
+  font-weight: bold;
+}
+.gname {
+  font-size: 16px;
+  font-weight: bold;
+}
+.pnum {
+  font-size: 13px;
+}
+
+/* C 分页网格：6 列大格，可上下滚动 */
+.cgrid {
+  width: 432px;
+  flex: 1;
+}
+.crow {
+  width: 432px;
+  height: 46px;
+  flex-direction: row;
+  justify-content: center;
+}
+.crowin {
+  flex-direction: row;
+}
+.ccell {
+  width: 62px;
+  height: 42px;
+  margin-right: 4px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.cnum {
+  font-size: 17px;
+}
+
+.bwrap {
+  width: 432px;
+  flex: 1;
+  flex-direction: column;
+}
+.blist {
+  width: 432px;
+  flex: 1;
+}
+.brow {
+  width: 432px;
+  height: 37px;
+  flex-direction: row;
+  justify-content: center;
+}
+.browin {
+  flex-direction: row;
+  justify-content: center;
+}
+.bmore {
+  width: 404px;
+  height: 36px;
+  margin-left: 14px;
+  border-radius: 10px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.bmoreT {
+  font-size: 15px;
+}
+.bcell {
+  width: 58px;
+  height: 32px;
+  margin-right: 4px;
+  margin-bottom: 2px;
+}
+
+.lwrap {
+  width: 432px;
+  flex: 1;
+  flex-direction: column;
+}
+.slist {
+  width: 432px;
+  flex: 1;
+}
+.srow {
+  width: 432px;
+  height: 31px;
+}
+.srowin {
+  width: 404px;
+  height: 29px;
+  margin-left: 14px;
+  margin-bottom: 2px;
+  border-radius: 8px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 6px;
+  padding-right: 10px;
+}
+.sname {
+  font-size: 14px;
+  margin-left: 8px;
+  width: 190px;
+}
+.ssub {
+  font-size: 12px;
+}
+.clist {
+  width: 432px;
+  flex: 1;
+}
+.arow {
+  width: 432px;
+  height: 48px;
+}
+.arowin {
+  width: 404px;
+  height: 44px;
+  flex-direction: row;
+  align-items: center;
+  margin-left: 14px;
+  border-radius: 9px;
+  padding-left: 8px;
+}
+.achip {
+  width: 54px;
+  height: 28px;
+  border-radius: 8px;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+}
+.achipT {
+  font-size: 15px;
+  font-weight: bold;
+}
+.acol {
+  flex-direction: column;
+  margin-left: 10px;
+}
+.adrink {
+  font-size: 15px;
+}
+.adate {
+  font-size: 12px;
+}
+
+
+
+/* 小米手环 9 Pro / 10 Pro（336×480）：0.78 缩放后字号偏小，统一放大并加高容器 */
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.brand { height: 32px; }
+.bdot { font-size: 14px; }
+.bname { font-size: 17px; }
+.bchev { font-size: 13px; }
+.bcount { font-size: 16px; }
+.titlerow { height: 60px; }
+.h1 { font-size: 30px; }
+.subtitle { font-size: 16px; }
+.filters { height: 42px; }
+.pill { height: 34px; padding-left: 12px; padding-right: 12px; border-radius: 17px; }
+.pillt { font-size: 17px; }
+.plus { width: 52px; height: 34px; border-radius: 17px; }
+.plusT { font-size: 19px; }
+.pagebar { height: 38px; }
+.arrow { width: 46px; height: 32px; border-radius: 16px; }
+.arrowT { font-size: 22px; }
+.prange { font-size: 19px; }
+.gname { font-size: 19px; }
+.pnum { font-size: 16px; }
+.crow { height: 56px; }
+.ccell { height: 50px; }
+.cnum { font-size: 21px; }
+.brow { height: 44px; }
+.bcell { height: 38px; }
+.bmore { height: 44px; }
+.bmoreT { font-size: 18px; }
+.srow { height: 40px; }
+.srowin { height: 37px; }
+.sname { font-size: 17px; }
+.ssub { font-size: 15px; }
+.arow { height: 60px; }
+.arowin { height: 54px; }
+.achip { width: 62px; height: 34px; }
+.achipT { font-size: 18px; }
+.adrink { font-size: 18px; }
+.adate { font-size: 15px; }
+}
+</style>
