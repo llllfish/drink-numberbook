@@ -1,0 +1,473 @@
+<script>
+import storage from '@system.storage'
+import interconnect from '@system.interconnect'
+import { MENU, MENU_HX } from './common/menu'
+
+const KEY_REC = 'drk_records_v1'
+const KEY_SET = 'drk_settings_v1'
+const KEY_MENU = 'drk_menu_v1'
+const WD = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
+
+function pad2(n) {
+  return n < 10 ? '0' + n : '' + n
+}
+
+function self_brands(def) {
+  return (def && def.brands) || [
+    { id: 'lk', name: '瑞幸咖啡', short: '瑞幸', digits: 3, total: 1000 },
+    { id: 'hx', name: '喜茶', short: '喜茶', digits: 4, total: 10000 }
+  ]
+}
+
+function safeParse(s, fallback) {
+  try {
+    const v = JSON.parse(s)
+    return v === null || v === undefined ? fallback : v
+  } catch (e) {
+    return fallback
+  }
+}
+
+export default {
+  onCreate() {
+    console.log('[numberbook] app onCreate')
+    this.loadSettings()
+    this.loadMenus()
+    this.initInterconnect()
+  },
+  onShow() {},
+  onHide() {},
+  onDestroy() {},
+
+  menu: MENU,
+  menus: {},
+  _icReady: false,
+  _icMsgCount: 0,
+  _icLastAct: '无',
+  _icSends: 0,
+  _icLastErr: '',
+  brands: [
+    { id: 'lk', name: '瑞幸咖啡', short: '瑞幸', digits: 3, total: 1000 },
+    { id: 'hx', name: '喜茶', short: '喜茶', digits: 4, total: 10000 }
+  ],
+  records: [],
+  settings: { style: 'C', page: 1, theme: 'dark', brand: 'lk' },
+
+  themes: {
+    dark: {
+      bg: '#0B0F14', bar: '#0E141B', chipBg: '#141D26',
+      accent: '#4FF0D0', onAccent: '#06141A',
+      text: '#EEF3F8', text2: '#C7D2E0', muted: '#6C7890', muted2: '#4E5A6D',
+      pillBg: '#18202B', pillText: '#8A94A6',
+      cardBg: '#111922', card2: '#141C25',
+      cellBg: '#141C25', cellText: '#5E6C82',
+      cellOnBg: '#123B36', cellOnText: '#6FF6DC',
+      cellSpBg: '#1B2233', cellSpText: '#8FA6FF',
+      loveBg: '#3A1D22', loveText: '#FF8A8A',
+      accentText: '#4FF0D0', delBg: '#2A1D22', delText: '#FF8A8A'
+    },
+    ivory: {
+      bg: '#F7F2E6', bar: '#EFE7D6', chipBg: '#EADFCB',
+      accent: '#0E9E86', onAccent: '#FFFFFF',
+      text: '#2B251E', text2: '#4A4238', muted: '#7A6F5F', muted2: '#A29684',
+      pillBg: '#E8DEC9', pillText: '#6E6353',
+      cardBg: '#FFFDF6', card2: '#EFE6D3',
+      cellBg: '#EFE6D3', cellText: '#8C8170',
+      cellOnBg: '#CDEDE3', cellOnText: '#0B7C69',
+      cellSpBg: '#DDD9EF', cellSpText: '#5D57A8',
+      loveBg: '#FBE4E4', loveText: '#D64545',
+      accentText: '#0E9E86', delBg: '#F3DEDC', delText: '#C0504D'
+    }
+  },
+
+  themeOf(name) {
+    return this.themes[name] || this.themes.dark
+  },
+
+  todayISO() {
+    const d = new Date()
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+  },
+
+  dateLabel(iso) {
+    const p = (iso || '').split('-')
+    if (p.length !== 3) return iso || ''
+    const d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10))
+    return parseInt(p[1], 10) + '.' + parseInt(p[2], 10) + ' ' + WD[d.getDay()]
+  },
+
+  shiftDate(iso, delta) {
+    const p = iso.split('-')
+    const d = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10) + delta)
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+  },
+
+  loadRecords(cb) {
+    const self = this
+    storage.get({
+      key: KEY_REC,
+      default: '[]',
+      success: function (v) {
+        const list = safeParse(v, [])
+        self.records = list
+        if (cb) cb(list)
+      },
+      fail: function () {
+        self.records = []
+        if (cb) cb([])
+      }
+    })
+  },
+
+  saveRecords(list, cb) {
+    const self = this
+    self.records = list
+    storage.set({
+      key: KEY_REC,
+      value: JSON.stringify(list),
+      success: function () {
+        if (cb) cb(true)
+      },
+      fail: function () {
+        if (cb) cb(false)
+      }
+    })
+  },
+
+  addRecord(rec, cb) {
+    const self = this
+    self.loadRecords(function (list) {
+      const item = {
+        id: 'r' + Date.now() + Math.floor(Math.random() * 1000),
+        cup: rec.cup,
+        drink: rec.drink,
+        date: rec.date,
+        brand: rec.brand || 'lk',
+        ts: Date.now()
+      }
+      const next = list.concat([item])
+      self.saveRecords(next, function () {
+        if (cb) cb(item)
+      })
+    })
+  },
+
+  deleteRecord(id, cb) {
+    const self = this
+    self.loadRecords(function (list) {
+      const next = list.filter(function (r) { return r.id !== id })
+      self.saveRecords(next, function () {
+        if (cb) cb(true)
+      })
+    })
+  },
+
+  deleteCup(cup, brand, cb) {
+    if (typeof brand === 'function') {
+      cb = brand
+      brand = ''
+    }
+    const self = this
+    self.loadRecords(function (list) {
+      const next = list.filter(function (r) {
+        if (r.cup !== cup) return true
+        if (brand && (r.brand || 'lk') !== brand) return true
+        return false
+      })
+      self.saveRecords(next, function () {
+        if (cb) cb(true)
+      })
+    })
+  },
+
+  brandById(id) {
+    const list = self_brands(this)
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i]
+    }
+    return list[0]
+  },
+
+  menuOf(id) {
+    const ext = (this.menus || {})[id]
+    if (ext && ext.categories && ext.categories.length) return ext
+    return id === 'hx' ? MENU_HX : MENU
+  },
+
+  // ---------- 外部菜单（手机插件推送，存本地） ----------
+  loadMenus() {
+    const self = this
+    storage.get({
+      key: KEY_MENU,
+      default: '{}',
+      success: function (v) {
+        self.menus = safeParse(v, {})
+      },
+      fail: function () {
+        self.menus = {}
+      }
+    })
+  },
+
+  saveMenus(cb) {
+    const self = this
+    storage.set({
+      key: KEY_MENU,
+      value: JSON.stringify(self.menus || {}),
+      success: function () { if (cb) cb(true) },
+      fail: function () { if (cb) cb(false) }
+    })
+  },
+
+  // ---------- 手机互联（AstroBox 插件） ----------
+  initInterconnect() {
+    const self = this
+    try {
+      const connect = interconnect.instance()
+      self._ic = connect
+      connect.onmessage = function (data) {
+        self.onIcmessage(data && data.data !== undefined ? data.data : data)
+      }
+      connect.onopen = function (d) {
+        self._icReady = true
+        console.log('[numberbook] ic open ' + JSON.stringify(d || {}))
+      }
+      connect.onclose = function (d) {
+        self._icReady = false
+        console.log('[numberbook] ic close ' + JSON.stringify(d || {}))
+      }
+      connect.onerror = function (d) {
+        self._icReady = false
+        console.log('[numberbook] ic error ' + JSON.stringify(d || {}))
+      }
+      connect.getReadyState({
+        success: function (st) { self._icReady = !!(st && st.status === 1) },
+        fail: function () {}
+      })
+    } catch (e) {
+      console.log('[numberbook] interconnect init fail: ' + e)
+    }
+  },
+
+  icReply(obj) {
+    const self = this
+    try {
+      const c = self._ic || interconnect.instance()
+      self._ic = c
+      // 注意：Vela interconnect 的 data 要传「对象」，手机会序列化成 JSON 文本；
+      // 传字符串会被再包一层引号，插件那边 parse 出来就是字符串而不是对象。
+      c.send({
+        data: obj,
+        success: function () { self._icLastErr = '' },
+        fail: function (d, code) {
+          self._icLastErr = '回包失败 code=' + code + ' ' + (d && d.data ? d.data : '')
+        }
+      })
+      self._icSends = (self._icSends || 0) + 1
+    } catch (e) {
+      self._icLastErr = '回包异常 ' + e
+    }
+  },
+
+  onIcmessage(raw) {
+    const self = this
+    let msg = null
+    try {
+      msg = typeof raw === 'string' ? JSON.parse(raw) : raw
+    } catch (e) {
+      return
+    }
+    if (!msg || !msg.type) return
+    const rid = msg.reqId || ''
+    const type = msg.type
+    self._icMsgCount = (self._icMsgCount || 0) + 1
+    const actMap = { ping: '收到 ping', status: '查询状态', records: '读取记录', rename: '记录改名', menu: '更新菜单 ' + (msg.brand || ''), menuReset: '恢复内置菜单' }
+    self._icLastAct = actMap[type] || type
+
+    if (type === 'ping') {
+      self.icReply({ type: 'pong', reqId: rid })
+      return
+    }
+
+    if (type === 'status') {
+      const menus = self.menus || {}
+      const vs = {}
+      ;['lk', 'hx'].forEach(function (id) {
+        const m = menus[id]
+        vs[id] = m && m.version ? m.version : 0
+      })
+      const st = self.settings || {}
+      self.icReply({
+        type: 'status',
+        reqId: rid,
+        version: '1.0.0',
+        vc: 16,
+        theme: st.theme || 'dark',
+        style: st.style || 'C',
+        brand: st.brand || 'lk',
+        menus: vs,
+        brands: self.brands,
+        records: (self.records || []).length
+      })
+      return
+    }
+
+    if (type === 'records') {
+      self.loadRecords(function (list) {
+        self.icReply({
+          type: 'records',
+          reqId: rid,
+          records: list.map(function (r) {
+            return { id: r.id, cup: r.cup, brand: r.brand || 'lk', drink: r.drink, date: r.date }
+          })
+        })
+      })
+      return
+    }
+
+    if (type === 'rename') {
+      // { type:'rename', reqId, items:[{id, drink}] }
+      const items = msg.items || []
+      self.loadRecords(function (list) {
+        const map = {}
+        items.forEach(function (it) { if (it && it.id) map[it.id] = it })
+        let n = 0
+        const next = list.map(function (r) {
+          const it = map[r.id]
+          if (it && typeof it.drink === 'string' && it.drink) {
+            n++
+            return { id: r.id, cup: r.cup, drink: it.drink, date: r.date, brand: r.brand || 'lk', ts: r.ts }
+          }
+          return r
+        })
+        self.saveRecords(next, function () {
+          self.icReply({ type: 'renamed', reqId: rid, ok: true, count: n })
+        })
+      })
+      return
+    }
+
+    if (type === 'menu') {
+      // { type:'menu', reqId, brand:'lk', menu:{...} }
+      const brand = msg.brand
+      const menu = msg.menu
+      if (!brand || !menu || !menu.categories || !menu.categories.length) {
+        self.icReply({ type: 'menuOk', reqId: rid, ok: false, error: 'bad menu' })
+        return
+      }
+      if (!self.menus) self.menus = {}
+      self.menus[brand] = menu
+      self.saveMenus(function (ok) {
+        let n = 0
+        menu.categories.forEach(function (c) { n += (c.items || []).length })
+        self.icReply({ type: 'menuOk', reqId: rid, ok: ok !== false, brand: brand, version: menu.version || 0, items: n })
+      })
+      return
+    }
+
+    if (type === 'getMenu') {
+      // { type:'getMenu', reqId, brand } → 返回该品牌菜单（外部或内置）
+      const bn = msg.brand || 'lk'
+      const menu = self.menuOf(bn)
+      let version = 0
+      const ext = (self.menus || {})[bn]
+      version = (ext && ext.version) || 0
+      self.icReply({ type: 'menuData', reqId: rid, brand: bn, version: version, menu: menu })
+      return
+    }
+
+    if (type === 'delete') {
+      // { type:'delete', reqId, cup, brand }
+      self.deleteCup(msg.cup, msg.brand || '', function () {
+        self.icReply({ type: 'deleted', reqId: rid, ok: true, cup: msg.cup, brand: msg.brand || '' })
+      })
+      return
+    }
+
+    if (type === 'add') {
+      // { type:'add', reqId, cup, brand, drink, date }
+      if (!msg.cup || !msg.drink) {
+        self.icReply({ type: 'added', reqId: rid, ok: false, error: 'cup/drink required' })
+        return
+      }
+      self.addRecord({
+        cup: String(msg.cup),
+        drink: String(msg.drink),
+        date: msg.date || self.todayISO(),
+        brand: msg.brand || 'lk'
+      }, function (item) {
+        self.icReply({ type: 'added', reqId: rid, ok: true, item: { id: item.id, cup: item.cup, brand: item.brand, drink: item.drink, date: item.date } })
+      })
+      return
+    }
+
+    if (type === 'setTheme') {
+      const th = msg.theme === 'ivory' ? 'ivory' : 'dark'
+      // 先回包再写存储，避免手机端等超时
+      self.icReply({ type: 'themeOk', reqId: rid, ok: true, theme: th })
+      self.saveSettings({ theme: th })
+      return
+    }
+
+    if (type === 'menuReset') {
+      self.menus = {}
+      self.saveMenus(function () {
+        self.icReply({ type: 'menuOk', reqId: rid, ok: true, brand: 'all', version: 0 })
+      })
+      return
+    }
+  },
+
+  brandName(id) {
+    const list = self_brands(this)
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i].name
+    }
+    return '瑞幸咖啡'
+  },
+
+  loadSettings(cb) {
+    const self = this
+    storage.get({
+      key: KEY_SET,
+      default: '{}',
+      success: function (v) {
+        const s = safeParse(v, {})
+        const out = {
+          style: s.style || 'C',
+          page: s.page || 1,
+          theme: s.theme || 'dark',
+          brand: s.brand || 'lk'
+        }
+        self.settings = out
+        if (cb) cb(out)
+      },
+      fail: function () {
+        if (cb) cb(self.settings)
+      }
+    })
+  },
+
+  saveSettings(s, cb) {
+    const self = this
+    const cur = self.settings || {}
+    const merged = {
+      style: s.style || cur.style || 'C',
+      page: s.page || cur.page || 1,
+      theme: s.theme || cur.theme || 'dark',
+      brand: s.brand || cur.brand || 'lk'
+    }
+    self.settings = merged
+    storage.set({
+      key: KEY_SET,
+      value: JSON.stringify(merged),
+      success: function () {
+        if (cb) cb(true)
+      },
+      fail: function () {
+        if (cb) cb(false)
+      }
+    })
+  }
+}
+</script>
