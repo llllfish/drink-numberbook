@@ -9,10 +9,18 @@
       <list-item type="item" for="{{rows}}" class="litem">
         <text if="{{$item.t === 'd'}}" class="dhead" style="color: {{tk.muted}}">{{$item.label}}</text>
         <text if="{{$item.t === 'e'}}" class="etext" style="color: {{tk.muted}}">{{$item.label}}</text>
-        <div if="{{$item.t === 'r'}}" class="rec" style="background-color: {{tk.cardBg}}" onclick="openRec($item.cup, $item.brand)" onlongpress="askDel($item.cup, $item.brand)">
-          <div class="chip" style="background-color: {{tk.cellOnBg}}"><text class="chipT" style="color: {{tk.cellOnText}}">{{$item.cup}}</text></div>
+        <div if="{{$item.t === 'r' && !$item.isPhrase}}" class="rec" style="background-color: {{tk.cardBg}}" onclick="openRec($item.cup, $item.brand)" onlongpress="askDel($item.cup, $item.brand)">
+          <div class="chip" style="background-color: {{tk.cellOnBg}}; {{$item.chipSt}}"><text class="chipT" style="color: {{tk.cellOnText}}; {{$item.cupTSt}}">{{$item.cup}}</text></div>
           <text class="rdrink" style="color: {{tk.text}}">{{$item.drink}}</text>
           <text class="rbrand" style="color: {{tk.muted}}">{{$item.brandName}}</text>
+          <text class="rnum" style="color: {{tk.muted}}">{{$item.cnt > 1 ? '×' + $item.cnt : ''}}</text>
+        </div>
+        <div if="{{$item.t === 'r' && $item.isPhrase}}" class="rec" style="background-color: {{tk.cardBg}}" onclick="openRec($item.cup, $item.brand)" onlongpress="askDel($item.cup, $item.brand)">
+          <text class="pw" style="color: {{tk.accentText}}; {{$item.pwSt}}">{{$item.cup}}</text>
+          <div class="pcol">
+            <text class="pd" style="color: {{tk.text}}">{{$item.drink}}</text>
+            <text class="pb" style="color: {{tk.muted}}">{{$item.brandName}}</text>
+          </div>
           <text class="rnum" style="color: {{tk.muted}}">{{$item.cnt > 1 ? '×' + $item.cnt : ''}}</text>
         </div>
       </list-item>
@@ -60,17 +68,50 @@ export default {
   },
 
   onInit() {
+    this._recCb = () => { if (this.onShow) this.onShow() }
+    if (this.$app && this.$app.$def && this.$app.$def.onRecordsChange) this.$app.$def.onRecordsChange(this._recCb)
+    this._poll = null
     this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onDestroy() {
+    this.stopPoll()
+    if (this.$app && this.$app.$def && this.$app.$def.offRecordsChange) this.$app.$def.offRecordsChange(this._recCb)
+  },
+
+  onHide() {
+    this.stopPoll()
+  },
+
+  startPoll() {
+    if (this._poll) return
+    this._poll = setInterval(() => {
+      try {
+        const def = this.$app.$def
+        const rev = def.recordsRev ? def.recordsRev() : 0
+        if (this._rev === undefined) { this._rev = rev; return }
+        if (rev !== this._rev) { this._rev = rev; this.onShow() }
+      } catch (e) {}
+    }, 2000)
+  },
+
+  stopPoll() {
+    if (this._poll) { clearInterval(this._poll); this._poll = null }
   },
 
   onShow() {
     const def = this.$app.$def
+    this._rev = def.recordsRev ? def.recordsRev() : 0
+    this.startPoll()
+    const s0 = def.getSettings ? def.getSettings() : null
+    if (s0) { this.tk = def.themeOf(s0.theme) }
     def.loadSettings((s) => {
       this.tk = def.themeOf(s.theme)
     })
     this.limit = PAGE
     def.loadRecords((recs) => {
       this._recs = recs
+      this._sig = recs.length + ':' + (recs.length ? recs[recs.length - 1].id : '')
       this.total = recs.length
       this.buildRows()
     })
@@ -109,8 +150,14 @@ export default {
       }
       seen[r.cup] = (seen[r.cup] || 0) + 1
       const bid = r.brand || 'lk'
+      const cupLen = String(r.cup || '').length
+      const bdef = def.brandById(bid)
       rows.push({
         t: 'r',
+        isPhrase: bdef.mode === 'phrase',
+        pwSt: cupLen > 8 ? 'font-size:15px' : (cupLen > 6 ? 'font-size:17px' : (cupLen > 4 ? 'font-size:19px' : 'font-size:22px')),
+        chipSt: cupLen > 4 ? 'width:auto;min-width:64px;padding-left:8px;padding-right:8px;' : '',
+        cupTSt: cupLen > 6 ? 'font-size:14px' : (cupLen > 4 ? 'font-size:16px' : ''),
         cup: r.cup,
         brand: bid,
         brandName: def.brandById(bid).short || def.brandById(bid).name,
@@ -331,4 +378,25 @@ export default {
 .dbtn { width: 132px; height: 48px; }
 .dbtnT { font-size: 18px; }
 }
+
+.pw {
+  font-weight: bold;
+  max-width: 168px;
+  margin-left: 4px;
+}
+.pcol {
+  flex: 1;
+  flex-direction: column;
+  margin-left: 10px;
+  justify-content: center;
+}
+.pd {
+  font-size: 15px;
+  font-weight: 600;
+}
+.pb {
+  font-size: 11px;
+  margin-top: 1px;
+}
+
 </style>
