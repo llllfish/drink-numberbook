@@ -121,8 +121,10 @@ export default {
     const def = this.$app.$def
     const arr = []
     def.brands.forEach((b) => {
+      if (b.mode === 'phrase') return
       const on = b.id === this.brandId
       arr.push({
+        id: b.id,
         name: b.short || b.name,
         st: 'background-color:' + (on ? tk.accent : tk.pillBg),
         tst: 'color:' + (on ? tk.onAccent : tk.pillText)
@@ -133,7 +135,8 @@ export default {
 
   pickBrand(i) {
     const def = this.$app.$def
-    const b = def.brands[i]
+    const opt = (this.brandOpts || [])[i]
+    const b = opt ? def.brandById(opt.id) : null
     if (!b || b.id === this.brandId) return
     this.loadBrand(b.id)
     this.paintDigits()
