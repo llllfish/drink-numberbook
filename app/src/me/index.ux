@@ -2,7 +2,7 @@
   <div class="page" style="background-color: {{tk.bg}}">
     <div class="topbar">
       <text class="h1" style="color: {{tk.text}}">我的</text>
-      <text class="bcount" style="color: {{tk.muted}}">瑞幸号码本 v1.0</text>
+      <text class="bcount" style="color: {{tk.muted}}">v1.0.0</text>
     </div>
 
     <div class="card statcard" style="background-color: {{tk.cardBg}}" onclick="goBrands">
@@ -28,6 +28,11 @@
       <text class="cval2" style="color: {{tk.muted}}">号码本样式 · 背景 ›</text>
     </div>
 
+    <div class="card rowcard" style="background-color: {{tk.cardBg}}" onclick="goAbout">
+      <text class="clbl" style="color: {{tk.text}}">关于</text>
+      <text class="cval2" style="color: {{tk.muted}}">作者 · 开源仓库 ›</text>
+    </div>
+
     <div class="spacer"></div>
 
     <div class="tabs" style="background-color: {{tk.bar}}">
@@ -50,7 +55,13 @@ export default {
   },
 
   onInit() {
+    this._recCb = () => { if (this.onShow) this.onShow() }
+    if (this.$app && this.$app.$def && this.$app.$def.onRecordsChange) this.$app.$def.onRecordsChange(this._recCb)
     this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onDestroy() {
+    if (this.$app && this.$app.$def && this.$app.$def.offRecordsChange) this.$app.$def.offRecordsChange(this._recCb)
   },
 
   onShow() {
@@ -80,6 +91,10 @@ export default {
 
   goSettings() {
     router.push({ uri: 'settings' })
+  },
+
+  goAbout() {
+    router.push({ uri: 'about' })
   },
 
   goBook() {
