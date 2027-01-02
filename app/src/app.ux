@@ -1,8 +1,11 @@
 <script>
 import storage from '@system.storage'
 import interconnect from '@system.interconnect'
-import { MENU, MENU_HX } from './common/menu'
+import { MENU, MENU_HX, MENU_SB } from './common/menu'
 
+const REC_CBS = []
+let REC_REV = 0
+let SET_CACHE = null
 const KEY_REC = 'drk_records_v1'
 const KEY_SET = 'drk_settings_v1'
 const KEY_MENU = 'drk_menu_v1'
@@ -15,7 +18,8 @@ function pad2(n) {
 function self_brands(def) {
   return (def && def.brands) || [
     { id: 'lk', name: '瑞幸咖啡', short: '瑞幸', digits: 3, total: 1000 },
-    { id: 'hx', name: '喜茶', short: '喜茶', digits: 4, total: 10000 }
+    { id: 'hx', name: '喜茶', short: '喜茶', digits: 4, total: 10000 },
+    { id: 'sb', name: '星巴克', short: '星巴克', digits: 0, total: 0, mode: 'phrase' }
   ]
 }
 
@@ -48,7 +52,8 @@ export default {
   _icLastErr: '',
   brands: [
     { id: 'lk', name: '瑞幸咖啡', short: '瑞幸', digits: 3, total: 1000 },
-    { id: 'hx', name: '喜茶', short: '喜茶', digits: 4, total: 10000 }
+    { id: 'hx', name: '喜茶', short: '喜茶', digits: 4, total: 10000 },
+    { id: 'sb', name: '星巴克', short: '星巴克', digits: 0, total: 0, mode: 'phrase' }
   ],
   records: [],
   settings: { style: 'C', page: 1, theme: 'dark', brand: 'lk' },
@@ -126,6 +131,8 @@ export default {
       key: KEY_REC,
       value: JSON.stringify(list),
       success: function () {
+        REC_REV += 1
+        self.emitRecordsChange()
         if (cb) cb(true)
       },
       fail: function () {
@@ -180,6 +187,32 @@ export default {
     })
   },
 
+  // ---------- 性能优化：内存态设置 / 记录版本号（避免轮询反复读 storage） ----------
+  getSettings() {
+    return SET_CACHE || { style: 'C', page: 1, theme: 'dark', brand: 'lk' }
+  },
+
+  recordsRev() {
+    return REC_REV
+  },
+
+  // ---------- 记录变化通知（手机端增删改后，前台页面立即刷新） ----------
+  onRecordsChange(cb) {
+    if (REC_CBS.indexOf(cb) < 0) REC_CBS.push(cb)
+  },
+
+  offRecordsChange(cb) {
+    for (let i = REC_CBS.length - 1; i >= 0; i--) {
+      if (REC_CBS[i] === cb) REC_CBS.splice(i, 1)
+    }
+  },
+
+  emitRecordsChange() {
+    for (let i = 0; i < REC_CBS.length; i++) {
+      try { REC_CBS[i]() } catch (e) {}
+    }
+  },
+
   brandById(id) {
     const list = self_brands(this)
     for (let i = 0; i < list.length; i++) {
@@ -191,6 +224,7 @@ export default {
   menuOf(id) {
     const ext = (this.menus || {})[id]
     if (ext && ext.categories && ext.categories.length) return ext
+    if (id === 'sb') return MENU_SB
     return id === 'hx' ? MENU_HX : MENU
   },
 
@@ -301,7 +335,7 @@ export default {
         type: 'status',
         reqId: rid,
         version: '1.0.0',
-        vc: 16,
+        vc: 21,
         theme: st.theme || 'dark',
         style: st.style || 'C',
         brand: st.brand || 'lk',
@@ -440,7 +474,9 @@ export default {
           brand: s.brand || 'lk'
         }
         self.settings = out
+        SET_CACHE = out
         if (cb) cb(out)
+        self.emitRecordsChange()
       },
       fail: function () {
         if (cb) cb(self.settings)
@@ -458,6 +494,7 @@ export default {
       brand: s.brand || cur.brand || 'lk'
     }
     self.settings = merged
+    SET_CACHE = merged
     storage.set({
       key: KEY_SET,
       value: JSON.stringify(merged),
