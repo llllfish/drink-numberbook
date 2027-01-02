@@ -12,7 +12,7 @@
 
     <div if="{{found}}" class="detail">
       <div class="hero">
-        <div class="bigchip" style="background-color: {{tk.cellOnBg}}"><text class="bigcup" style="color: {{tk.cellOnText}}">{{cup}}</text></div>
+        <div class="bigchip" style="background-color: {{tk.cellOnBg}}; {{bigSt}}"><text class="bigcup" style="color: {{tk.cellOnText}}; {{cupSt}}">{{cup}}</text></div>
         <div class="herotxt">
           <text class="heroline" style="color: {{tk.text}}">共 {{cnt}} 条记录</text>
           <text class="herosub" style="color: {{tk.muted}}">{{brandName}} · 最近 {{lastDate}}</text>
@@ -51,6 +51,8 @@ import router from '@system.router'
 export default {
   public: {
     cup: '',
+    bigSt: '',
+    cupSt: '',
     brand: ''
   },
   private: {
@@ -64,7 +66,13 @@ export default {
   },
 
   onInit() {
+    this._recCb = () => { if (this.onShow) this.onShow() }
+    if (this.$app && this.$app.$def && this.$app.$def.onRecordsChange) this.$app.$def.onRecordsChange(this._recCb)
     this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onDestroy() {
+    if (this.$app && this.$app.$def && this.$app.$def.offRecordsChange) this.$app.$def.offRecordsChange(this._recCb)
   },
 
   onShow() {
@@ -91,6 +99,9 @@ export default {
         return
       }
       this.found = true
+      const cl = String(this.cup || '').length
+      this.bigSt = cl > 4 ? 'width:auto;min-width:132px;padding-left:14px;padding-right:14px;' : ''
+      this.cupSt = cl > 7 ? 'font-size:15px' : (cl > 5 ? 'font-size:19px' : (cl > 3 ? 'font-size:24px' : ''))
       const bid = this.brand || hit[0].brand || 'lk'
       this.brandName = def.brandById(bid).name
       this.cnt = hit.length
