@@ -86,10 +86,12 @@ export default {
     this.lastErr = def._icLastErr ? (' · ' + def._icLastErr) : ''
     const menus = def.menus || {}
     const parts = []
-    ;['lk', 'hx'].forEach(function (id) {
-      const m = menus[id]
-      if (m && m.version) parts.push((m.name || id) + ' v' + m.version)
-    })
+    const list = def.brands || []
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i]
+      const m = menus[b.id]
+      if (m && m.version) parts.push((m.name || b.short || b.name || b.id) + ' v' + m.version)
+    }
     this.menuInfo = parts.length ? ('已更新：' + parts.join(' / ')) : '使用内置菜单'
   },
 
