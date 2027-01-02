@@ -21,7 +21,8 @@ const THEMES = {
 
 const DEF_BRANDS = [
   { id: 'lk', name: '瑞幸咖啡', short: '瑞幸', digits: 3, total: 1000 },
-  { id: 'hx', name: '喜茶', short: '喜茶', digits: 4, total: 10000 }
+  { id: 'hx', name: '喜茶', short: '喜茶', digits: 4, total: 10000 },
+  { id: 'sb', name: '星巴克', short: '星巴克', digits: 0, total: 0, mode: 'phrase' }
 ]
 
 const S = {
@@ -100,7 +101,8 @@ function render() {
   applyTheme()
   if (S.adding) { tabsEl.style.display = 'none'; renderAdd(); return }
   tabsEl.style.display = ''
-  const noScroll = (S.tab === 'book' && S.filter !== 'sp')
+  const isPhraseBrand = S.tab === 'book' && brandOf(S.brand).mode === 'phrase'
+  const noScroll = (S.tab === 'book' && S.filter !== 'sp' && !isPhraseBrand)
   view.className = noScroll ? 'scroll noscroll' : 'scroll'
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab))
   if (S.tab === 'book') renderBook()
@@ -108,8 +110,58 @@ function render() {
   else renderMe()
 }
 
+function escapeHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }
+
+function openBrandSheet() {
+  let h = '<div class="mask" data-act="maskclose"><div class="sheet" data-act="noop"><h3>选择品牌</h3>'
+  S.brands.forEach((b) => {
+    const mine = recsOfBrand(b.id)
+    let sub = ''
+    if (b.mode === 'phrase') {
+      const s = {}; mine.forEach(r => { s[r.cup] = 1 })
+      sub = Object.keys(s).length + ' 个口令'
+    } else {
+      const s = {}; mine.forEach(r => { s[r.cup] = 1 })
+      sub = Object.keys(s).length + '/' + (b.total || 1000) + ' 已入册'
+    }
+    const cur = b.id === S.brand
+    h += `<div class="brow" data-act="pickbrand" data-id="${b.id}"><div class="bcol"><div class="bname">${b.short || b.name}</div><div class="lbl">${sub}</div></div><div class="bcur">${cur ? '当前' : '›'}</div></div>`
+  })
+  h += '</div></div>'
+  sheetRoot.innerHTML = h
+}
+
+function renderPhraseBook(b) {
+  const mine = recsOfBrand(b.id)
+  const seen = {}
+  const rows = []
+  for (let i = mine.length - 1; i >= 0; i--) {
+    const r = mine[i]
+    if (!r.cup || seen[r.cup]) continue
+    seen[r.cup] = 1
+    rows.push(r)
+  }
+  let h = ''
+  h += `<div class="topbar"><button class="brandchip" data-act="brand"><span class="dot">●</span>${b.short} ›</button><span class="bcount"></span></div>`
+  h += `<div class="titlerow"><div class="kicker">COFFEE BOOK</div><div class="h1">${b.short}号码本</div><div class="subtitle">不需要取餐号 · ${rows.length} 张已入册</div></div>`
+  h += `<div class="pcard"><div class="pk">STARBUCKS PASSPHRASE JOURNAL</div><div class="pct">${b.short}口令册</div><div class="pdesc">啡快不发数字号，只发一句口令。记下你拿到的那一句，真实的才收进册子。</div><div class="psamples"><span>“今日锦鲤”</span><span>“文艺青年”</span><span>“都挺好”</span></div></div>`
+  h += `<div class="sechead"><span>MY COFFEE PASSPORT</span><span>${mine.length} 杯真实记录</span></div>`
+  if (!rows.length) {
+    h += '<div class="pempty"><div class="pe1">第一页，留给下一杯。</div><div class="pe2">点下面的按钮，把啡快订单上的那一句口令记下来；没有口令也不会替你编一句。</div></div>'
+  } else {
+    h += '<div class="plist">'
+    rows.forEach((r) => {
+      h += `<div class="rec" data-act="cup" data-cup="${escapeAttr(r.cup)}" data-brand="${b.id}"><div class="rdrink" style="font-weight:700">${escapeHtml(r.cup)}</div><div class="rbrand">${escapeHtml(r.drink)} · ${dateLabel(r.date)}</div></div>`
+    })
+    h += '</div>'
+  }
+  h += '<div class="fabwrap"><button class="fab" data-act="openAdd">＋ 添加口令</button></div>'
+  view.innerHTML = h
+}
+
 function renderBook() {
   const b = brandOf(S.brand)
+  if (b.mode === 'phrase') { renderPhraseBook(b); return }
   const digits = b.digits || 3, total = b.total || 1000
   const mine = recsOfBrand(b.id)
   const set = {}
@@ -122,8 +174,9 @@ function renderBook() {
   const gi = Math.floor((S.page - 1) / 10)
   let h = ''
   h += `<div class="topbar"><button class="brandchip" data-act="brand"><span class="dot">●</span>${b.short} ›</button><span class="bcount">${uniq}/${total} 已入册</span></div>`
-  h += `<div class="titlerow"><div class="h1">${b.short}号码本</div><div class="subtitle">${padN(0, digits)}-${padN(total - 1, digits)} · 共 ${mine.length} 条记录</div></div>`
-  h += `<div class="filters"><button class="pill ${S.filter === 'all' ? 'on' : ''}" data-act="filter" data-v="all">全部</button><button class="pill ${S.filter === 'sp' ? 'on' : ''}" data-act="filter" data-v="sp">特殊</button><button class="plus" data-act="openAdd">＋</button></div>`
+  const kick = b.id === 'lk' ? 'LUCKIN BOOK' : (b.id === 'hx' ? 'HEYTEA BOOK' : 'NUMBER BOOK')
+  h += `<div class="titlerow"><div class="kicker">${kick}</div><div class="h1">${b.short}号码本</div><div class="subtitle">${padN(0, digits)}-${padN(total - 1, digits)} · 共 ${mine.length} 条记录</div></div>`
+  h += `<div class="filters"><button class="pill ${S.filter === 'all' ? 'on' : ''}" data-act="filter" data-v="all">全部</button><button class="pill ${S.filter === 'sp' ? 'on' : ''}" data-act="filter" data-v="sp">特殊</button></div>`
 
   if (S.filter === 'sp') {
     let sp = []
@@ -139,6 +192,7 @@ function renderBook() {
       h += `<div class="rec" style="margin:0 0 8px" data-act="cup" data-cup="${n}"><div class="chip" style="${st}">${n}</div><div class="rdrink">${label}</div></div>`
     })
     h += '</div>'
+    h += '<div class="fabwrap"><button class="fab" data-act="openAdd">＋ 添加号码</button></div>'
     view.innerHTML = h
     return
   }
@@ -161,6 +215,7 @@ function renderBook() {
     h += `<button class="${cls}" data-act="cup" data-cup="${n}">${n}</button>`
   }
   h += '</div></div>'
+  h += '<div class="fabwrap"><button class="fab" data-act="openAdd">＋ 添加号码</button></div>'
   view.innerHTML = h
 }
 
@@ -176,7 +231,9 @@ function renderRecords() {
   list.forEach((r) => {
     if (r.date !== last) { h += `<div class="rec-day">${dateLabel(r.date)}</div>`; last = r.date }
     const b = brandOf(r.brand || 'lk')
-    h += `<div class="rec" data-act="cup" data-cup="${r.cup}" data-brand="${r.brand || 'lk'}"><div class="chip">${r.cup}</div><div class="rdrink">${r.drink}</div><div class="rbrand">${b.short}</div></div>`
+    const cl = String(r.cup || '').length
+    const cst = cl > 4 ? 'width:auto;padding:0 8px;font-size:13px' : ''
+    h += `<div class="rec" data-act="cup" data-cup="${escapeAttr(r.cup)}" data-brand="${r.brand || 'lk'}"><div class="chip" style="${cst}">${escapeHtml(r.cup)}</div><div class="rdrink">${escapeHtml(r.drink)}</div><div class="rbrand">${b.short}</div></div>`
   })
   view.innerHTML = h
 }
@@ -196,6 +253,8 @@ function renderMe() {
 
   h += `<div class="card"><div class="row" style="justify-content:space-between"><span class="small">记录文件（${(S.recs || []).length} 条）</span><span class="row"><button class="btn ghost" data-act="doExport">导出</button><button class="btn ghost" data-act="doImport">导入</button></span></div></div>`
 
+  h += `<div class="card"><div class="row" style="justify-content:space-between"><span class="small">关于</span><span class="small">作者 @llllfish</span></div><div class="row" style="margin-top:10px"><button class="btn ghost" data-act="openRepo">开源仓库 GitHub</button><button class="btn ghost" data-act="openData">菜单数据仓库</button></div></div>`
+
   h += `<div class="card"><div class="row" style="justify-content:space-between"><span class="small">手表背景</span><span class="row">${optBtn('wtheme', 'dark', S.watchTheme, '深色')}${optBtn('wtheme', 'ivory', S.watchTheme, '象牙白')}</span></div>`
   h += `<div class="row" style="justify-content:space-between;margin-top:10px"><span class="small">插件背景</span><span class="row">${optBtn('ptheme', 'dark', S.theme, '深色')}${optBtn('ptheme', 'ivory', S.theme, '象牙白')}</span></div></div>`
   view.innerHTML = h
@@ -206,9 +265,46 @@ function currentAddMenu() {
   return S.menuCache[S.adding.brand] || null
 }
 
+function renderAddPhrase(a, b) {
+  const today = todayISO()
+  const menu = currentAddMenu()
+  const mine = recsOfBrand(b.id)
+  const seen = {}
+  const recent = []
+  for (let i = mine.length - 1; i >= 0 && recent.length < 8; i--) {
+    const c = mine[i].cup
+    if (!c || seen[c]) continue
+    seen[c] = 1
+    recent.push(c)
+  }
+  let h = '<div class="addview">'
+  h += `<div class="atop"><button class="abtn" data-act="addback">‹ 返回</button><div class="atitle">添加口令</div><span class="lbl">${dateLabel(a.date)}</span></div>`
+  h += '<div class="abody"><div class="aleft">'
+  h += '<div class="lbl" style="margin-bottom:6px">口令（照订单页原话写）</div>'
+  h += `<input id="phraseIn" class="pin" type="text" maxlength="16" placeholder="例：今日锦鲤" value="${escapeAttr(a.phrase || '')}">`
+  if (recent.length) h += '<div class="lbl" style="margin:12px 0 4px">记过的口令</div><div class="prchips">' + recent.map(c => `<button class="prchip" data-act="pickphrase" data-v="${escapeAttr(c)}">${escapeHtml(c)}</button>`).join('') + '</div>'
+  h += '<div class="lbl" style="margin:12px 0 4px">饮品</div>'
+  if (!menu) h += '<div class="lbl">正在读取菜单…</div>'
+  else {
+    const cats = [{ name: '常用', items: menu.shortcuts || [] }].concat(menu.categories || [])
+    a._cats = cats
+    if (a.catIdx == null || a.catIdx >= cats.length) a.catIdx = 0
+    h += '<div class="cats">' + cats.map((c, i) => `<button class="cat ${i === a.catIdx ? 'on' : ''}" data-act="addcat" data-v="${i}">${c.name}</button>`).join('') + '</div>'
+    h += '<div class="drinks">' + (cats[a.catIdx].items || []).map(nm => `<button class="drink ${nm === a.drink ? 'on' : ''}" data-act="adddrink" data-v="${escapeAttr(nm)}">${nm}</button>`).join('') + '</div>'
+  }
+  h += '</div><div class="aright">'
+  h += `<div class="lbl" style="margin-bottom:6px">口令</div><div class="pword">${a.phrase ? escapeHtml(a.phrase) : '—'}</div>`
+  h += `<div class="daterow" style="margin-top:14px"><button class="dbtn" data-act="adddminus">−</button><span class="lbl">${dateLabel(a.date)}</span><button class="dbtn" data-act="adddplus" ${a.date >= today ? 'disabled' : ''}>+</button></div>`
+  const ok = String(a.phrase || '').trim().length > 0 && !!a.drink
+  h += `<button class="savebtn ${ok ? 'on' : ''}" data-act="addsave">保存</button>`
+  h += '</div></div></div>'
+  view.innerHTML = h
+}
+
 function renderAdd() {
   const a = S.adding
   const b = brandOf(a.brand)
+  if (b.mode === 'phrase') { renderAddPhrase(a, b); return }
   const digits = b.digits || 3
   const today = todayISO()
   const menu = currentAddMenu()
@@ -245,7 +341,11 @@ function renderAdd() {
 
 async function openAdd(brand, cup) {
   const b = brandOf(brand)
-  S.adding = { brand: b.id, catIdx: 0, drink: '', digits: (cup || '').slice(0, b.digits || 3), date: todayISO() }
+  if (b.mode === 'phrase') {
+    S.adding = { brand: b.id, mode: 'phrase', phrase: (cup || ''), catIdx: 0, drink: '', date: todayISO() }
+  } else {
+    S.adding = { brand: b.id, mode: 'digits', catIdx: 0, drink: '', digits: (cup || '').slice(0, b.digits || 3), phrase: '', date: todayISO() }
+  }
   render()
   await ensureMenu(b.id)
   render()
@@ -295,7 +395,11 @@ function applyStatus(st) {
   } else {
     S.watchOld = true
   }
-  if (st.brands && JSON.stringify(st.brands) !== JSON.stringify(S.brands)) { S.brands = st.brands; dirty = true }
+  if (st.brands) {
+    const merged = st.brands.slice()
+    DEF_BRANDS.forEach((d) => { if (!merged.some(x => x.id === d.id)) merged.push(d) })
+    if (JSON.stringify(merged) !== JSON.stringify(S.brands)) { S.brands = merged; dirty = true }
+  }
   return dirty
 }
 
@@ -316,16 +420,23 @@ async function loadAll() {
 
 async function refreshStatus() {
   if (!S.connected) return
+  if (document.hidden) return
   if (sheetRoot.innerHTML) return
   if (S.adding) return
   try {
     try { const ms = await web.request('menus.get'); const nx = (ms && ms.versions) || {}; if (JSON.stringify(nx) !== JSON.stringify(S.menuVersions)) { S.menuVersions = nx; S.menuStore = (ms && ms.menus) || S.menuStore; render() } } catch (e1) {}
     const st = await request({ type: 'status' }, 2500)
+    if (!st || !st.type) return
+    const themeChanged = !!(st.theme && st.theme !== S.watchTheme)
     let dirty = applyStatus(st)
     if (st && typeof st.records === 'number' && st.records !== (S.recs || []).length) {
       try { const m = await request({ type: 'records' }, 6000); S.recs = (m && m.records) || []; S.menuCache = {}; dirty = true } catch (e2) {}
     }
-    if (dirty) render()
+    if (dirty) {
+      // 只是手表主题变了：只切色板，不重建 DOM
+      if (themeChanged && S.tab === 'book' && !S.adding && JSON.stringify(S.menusVer) === JSON.stringify(st.menus || S.menusVer)) applyTheme()
+      else render()
+    }
   } catch (e) { /* 忽略单次超时 */ }
 }
 
@@ -360,6 +471,14 @@ async function connectWatch() {
 }
 
 // ---------------- 事件 ----------------
+view.addEventListener('input', (ev) => {
+  if (ev.target && ev.target.id === 'phraseIn' && S.adding) {
+    S.adding.phrase = ev.target.value
+    const btn = view.querySelector('.savebtn')
+    if (btn) btn.classList.toggle('on', String(S.adding.phrase).trim().length > 0 && !!S.adding.drink)
+  }
+})
+
 view.addEventListener('click', async (ev) => {
   const el = ev.target.closest ? ev.target.closest('[data-act]') : null
   if (!el) return
@@ -372,9 +491,11 @@ view.addEventListener('click', async (ev) => {
     if (act === 'addbrand') {
       if (a.brand === el.dataset.v) return
       const b = brandOf(el.dataset.v)
-      S.adding = { brand: b.id, catIdx: 0, drink: '', digits: a.digits.slice(0, b.digits || 3), date: a.date }
+      if (b.mode === 'phrase') S.adding = { brand: b.id, mode: 'phrase', phrase: a.phrase || '', catIdx: 0, drink: '', date: a.date }
+      else S.adding = { brand: b.id, mode: 'digits', catIdx: 0, drink: '', digits: String(a.digits || '').slice(0, b.digits || 3), phrase: '', date: a.date }
       render(); await ensureMenu(b.id); render(); return
     }
+    if (act === 'pickphrase') { a.phrase = el.dataset.v || ''; render(); return }
     if (act === 'addcat') { a.catIdx = +el.dataset.v; render(); return }
     if (act === 'adddrink') { a.drink = el.dataset.v; render(); return }
     if (act === 'addkey') {
@@ -388,14 +509,23 @@ view.addEventListener('click', async (ev) => {
     if (act === 'adddminus') { a.date = shiftDate(a.date, -1); render(); return }
     if (act === 'adddplus') { if (a.date < todayISO()) a.date = shiftDate(a.date, 1); render(); return }
     if (act === 'addsave') {
-      const max = (brandOf(a.brand).digits || 3)
-      if (a.digits.length !== max || !a.drink) { setStatus('请填满杯号并选择饮品'); return }
+      let cupVal = ''
+      if (brandOf(a.brand).mode === 'phrase') {
+        cupVal = String(a.phrase || '').trim()
+        if (!cupVal || !a.drink) { setStatus('请填写口令并选择饮品'); return }
+      } else {
+        const max = (brandOf(a.brand).digits || 3)
+        if (a.digits.length !== max || !a.drink) { setStatus('请填满杯号并选择饮品'); return }
+        cupVal = a.digits
+      }
       try {
-        const m = await request({ type: 'add', cup: a.digits, brand: a.brand, drink: a.drink, date: a.date }, 8000)
+        const m = await request({ type: 'add', cup: cupVal, brand: a.brand, drink: a.drink, date: a.date }, 8000)
         if (m && m.ok === false) { setStatus('添加失败：' + (m.error || '')); return }
-        setStatus('已添加 ' + a.digits + ' ' + a.drink)
+        setStatus('已添加 ' + cupVal + ' ' + a.drink)
+        if (m && m.item) S.recs.push(m.item)
         S.adding = null; S.brand = a.brand
-        await loadAll()
+        S.menuCache = {}
+        render()
       } catch (e) { setStatus('添加失败：' + e.message) }
       return
     }
@@ -405,12 +535,7 @@ view.addEventListener('click', async (ev) => {
   if (act === 'cup') { openSheet(el.dataset.cup, el.dataset.brand || S.brand); return }
   if (act === 'filter') { S.filter = el.dataset.v; S.page = 1; render(); return }
   if (act === 'openAdd') { openAdd(S.brand, ''); return }
-  if (act === 'brand') {
-    const ids = S.brands.map(b => b.id)
-    S.brand = ids[(ids.indexOf(S.brand) + 1) % ids.length]
-    S.page = 1; S.filter = 'all'
-    render(); return
-  }
+  if (act === 'brand') { openBrandSheet(); return }
   if (act === 'pprev') { S.page = Math.max(1, S.page - 1); render(); return }
   if (act === 'pnext') { const pages = Math.ceil(brandOf(S.brand).total / 100); S.page = Math.min(pages, S.page + 1); render(); return }
   if (act === 'gprev') { S.page = Math.max(1, (Math.floor((S.page - 1) / 10) - 1) * 10 + 1); render(); return }
@@ -424,6 +549,14 @@ view.addEventListener('click', async (ev) => {
     const v = S.brands.map(b => b.id + ':' + effVer(b.id)).join(',')
     setStatus('')
     try { await web.request('sync.open', { versions: v }); } catch (e) { setStatus('失败：' + e.message) }
+    return
+  }
+  if (act === 'openRepo') {
+    try { await web.request('open.url', { url: 'https://github.com/llllfish/drink-numberbook' }) } catch (e) { setStatus('打开失败：' + e.message) }
+    return
+  }
+  if (act === 'openData') {
+    try { await web.request('open.url', { url: 'https://github.com/llllfish/drink-numberbook-data' }) } catch (e) { setStatus('打开失败：' + e.message) }
     return
   }
   if (act === 'doExport') {
@@ -481,6 +614,12 @@ sheetRoot.addEventListener('click', async (ev) => {
   if (!el) return
   const act = el.dataset.act
   if (act === 'maskclose' || act === 'closeSheet') { closeSheet(); return }
+  if (act === 'pickbrand') {
+    const id = el.dataset.id
+    closeSheet()
+    if (id && id !== S.brand) { S.brand = id; S.page = 1; S.filter = 'all'; render() }
+    return
+  }
   if (act === 'noop') return
   if (act === 'addforcup') { const c = el.dataset.cup, b = el.dataset.brand; closeSheet(); openAdd(b, c); return }
   if (act === 'rename-one') {
@@ -539,6 +678,6 @@ async function start() {
   try { const ms = await web.request('menus.get'); S.menuVersions = (ms && ms.versions) || {}; S.menuStore = (ms && ms.menus) || {}; render() } catch (e) {}
 }
 
-setInterval(() => { if (S.connected) refreshStatus() }, 4000)
+setInterval(() => { if (S.connected && !document.hidden) refreshStatus() }, 6000)
 
 start().catch((e) => setStatus('连接失败：' + e.message))
