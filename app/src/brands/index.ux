@@ -13,9 +13,9 @@
         <div class="browin" style="background-color: {{tk.cardBg}}">
           <div class="bcol">
             <text class="bname" style="color: {{tk.text}}">{{$item.title}}</text>
-            <text class="bsub" style="color: {{tk.muted}}">共 {{$item.recs}} 条 · 本月 {{$item.month}} 杯 · {{$item.digits}}位号</text>
+            <text class="bsub" style="color: {{tk.muted}}">{{$item.sub}}</text>
           </div>
-          <text class="bnum" style="color: {{acc}}">{{$item.cups}}/{{$item.total}}</text>
+          <text class="bnum" style="color: {{acc}}">{{$item.num}}</text>
         </div>
       </list-item>
       <list-item type="item" class="morerow">
@@ -43,7 +43,13 @@ export default {
   },
 
   onInit() {
+    this._recCb = () => { if (this.onShow) this.onShow() }
+    if (this.$app && this.$app.$def && this.$app.$def.onRecordsChange) this.$app.$def.onRecordsChange(this._recCb)
     this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onDestroy() {
+    if (this.$app && this.$app.$def && this.$app.$def.offRecordsChange) this.$app.$def.offRecordsChange(this._recCb)
   },
 
   onShow() {
@@ -61,15 +67,14 @@ export default {
           mine.forEach((r) => { set[r.cup] = 1 })
           let cnt = 0
           for (const k in set) { cnt++ }
+          const isPh = b.mode === 'phrase'
+          const mc = mine.filter((r) => (r.date || '').slice(0, 7) === prefix).length
           rows.push({
             id: b.id,
             name: b.name,
             title: b.name + (b.id === this.curBrand ? ' · 当前' : ''),
-            total: b.total || 1000,
-            digits: b.digits || 3,
-            cups: cnt,
-            recs: mine.length,
-            month: mine.filter((r) => (r.date || '').slice(0, 7) === prefix).length,
+            sub: isPh ? ('共 ' + mine.length + ' 条 · 本月 ' + mc + ' 杯 · 口令') : ('共 ' + mine.length + ' 条 · 本月 ' + mc + ' 杯 · ' + (b.digits || 3) + '位号'),
+            num: isPh ? (cnt + ' 个口令') : (cnt + '/' + (b.total || 1000)),
             cur: (b.id === this.curBrand)
           })
         })
