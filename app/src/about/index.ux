@@ -1,0 +1,152 @@
+<template>
+  <div class="page" style="background-color: {{tk.bg}}">
+    <div class="topbar">
+      <div class="backbtn" onclick="goBack"><text class="back" style="color: {{tk.muted}}">‹ 返回</text></div>
+      <text class="h1" style="color: {{tk.text}}">关于</text>
+      <text class="bcount" style="color: {{tk.muted}}"></text>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <text class="appname" style="color: {{tk.text}}">饮品号码本</text>
+      <text class="ver" style="color: {{tk.muted}}">{{ver}}（vc{{vc}}）</text>
+      <text class="slogan" style="color: {{tk.accentText}}">喝过的每一杯，都有编号。</text>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <div class="strow">
+        <text class="stlabel" style="color: {{tk.muted}}">作者</text>
+        <text class="stval2" style="color: {{tk.text}}">@llllfish</text>
+      </div>
+      <div class="strow">
+        <text class="stlabel" style="color: {{tk.muted}}">开源仓库</text>
+        <text class="stval2" style="color: {{tk.text}}">github.com/llllfish/drink-numberbook</text>
+      </div>
+      <div class="strow">
+        <text class="stlabel" style="color: {{tk.muted}}">菜单数据</text>
+        <text class="stval2" style="color: {{tk.text}}">github.com/llllfish/drink-numberbook-data</text>
+      </div>
+    </div>
+
+    <div class="card" style="background-color: {{tk.cardBg}}">
+      <text class="tip" style="color: {{tk.muted}}">记录瑞幸、喜茶的杯号图鉴与星巴克的口令；配合手机 AstroBox 插件「饮品号码本助手」可以改饮品名、更新菜单、导出导入记录、添加星巴克口令。</text>
+    </div>
+
+    <div class="spacer"></div>
+  </div>
+</template>
+
+<script>
+import router from '@system.router'
+
+export default {
+  private: {
+    tk: {},
+    ver: '1.0.0',
+    vc: 20
+  },
+
+  onInit() {
+    this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
+  },
+
+  onShow() {
+    const def = this.$app.$def
+    def.loadSettings((s) => {
+      this.tk = def.themeOf(s.theme)
+    })
+  },
+
+  goBack() {
+    router.back()
+  }
+}
+</script>
+
+<style>
+@import '../common/base.css';
+
+.topbar {
+  width: 432px;
+  height: 52px;
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-left: 40px;
+  padding-right: 30px;
+  padding-bottom: 4px;
+}
+.backbtn {
+  height: 28px;
+  flex-direction: row;
+  align-items: center;
+  padding-left: 14px;
+  padding-right: 10px;
+}
+.back {
+  font-size: 14px;
+}
+.h1 {
+  font-size: 20px;
+  font-weight: bold;
+}
+.bcount {
+  font-size: 13px;
+}
+.card {
+  width: 404px;
+  margin-left: 14px;
+  margin-top: 10px;
+  border-radius: 12px;
+  padding: 12px 14px 12px 14px;
+  flex-direction: column;
+}
+.appname {
+  font-size: 22px;
+  font-weight: bold;
+}
+.ver {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.slogan {
+  font-size: 15px;
+  font-weight: bold;
+  margin-top: 10px;
+}
+.strow {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+}
+.stlabel {
+  font-size: 14px;
+  width: 66px;
+}
+.stval2 {
+  font-size: 14px;
+  flex: 1;
+  text-align: right;
+}
+.tip {
+  font-size: 13px;
+  line-height: 20px;
+}
+.spacer {
+  width: 432px;
+  flex: 1;
+}
+
+@media screen and (max-width: 400px) {
+.topbar { height: 62px; }
+.back { font-size: 17px; }
+.h1 { font-size: 26px; }
+.appname { font-size: 28px; }
+.ver { font-size: 16px; }
+.slogan { font-size: 19px; }
+.strow { min-height: 38px; }
+.stlabel { font-size: 17px; width: 78px; }
+.stval2 { font-size: 16px; }
+.tip { font-size: 16px; line-height: 24px; }
+}
+</style>
