@@ -6,15 +6,16 @@
         <text class="bname" style="color: {{tk.text}}">{{bshort}}</text>
         <text class="bchev" style="color: {{tk.muted}}">›</text>
       </div>
-      <text class="bcount" style="color: {{tk.muted}}">{{collected}}/{{btotal}} 已入册</text>
+      <text if="{{!isPhrase}}" class="bcount" style="color: {{tk.muted}}">{{collected}}/{{btotal}} 已入册</text>
+      <text if="{{isPhrase}}" class="bcount" style="color: {{tk.muted}}">{{collected}} 张已入册</text>
     </div>
 
     <div class="titlerow">
-      <text class="h1" style="color: {{tk.text}}">{{bshort}}号码本</text>
-      <text class="subtitle" style="color: {{tk.muted}}">{{rangeAll}} · 共 {{recTotal}} 条记录</text>
+      <text class="h1" style="color: {{tk.text}}">{{title}}</text>
+      <text class="subtitle" style="color: {{tk.muted}}">{{subline}}</text>
     </div>
 
-    <div class="filters">
+    <div if="{{!isPhrase}}" class="filters">
       <div class="pill" style="{{stAll}}" onclick="setFilter('all')"><text class="pillt" style="{{stAllT}}">全部</text></div>
       <div if="{{style !== 'A'}}" class="pill" style="{{stLit}}" onclick="setFilter('lit')"><text class="pillt" style="{{stLitT}}">已点亮</text></div>
       <div class="pill" style="{{stSp}}" onclick="setFilter('sp')"><text class="pillt" style="{{stSpT}}">特殊</text></div>
@@ -94,6 +95,22 @@
       </list>
     </div>
 
+    <!-- 口令册（星巴克等 phrase 品牌） -->
+    <div if="{{showP}}" class="lwrap">
+      <list if="{{prows.length > 0}}" class="clist">
+        <list-item type="item" for="{{prows}}" class="prow" onclick="tapCell($item.cup)">
+          <div class="prowin" style="background-color: {{tk.cardBg}}">
+            <text class="pword" style="color: {{tk.text}}; {{$item.ust}}">{{$item.cup}}</text>
+            <text class="psub" style="color: {{tk.muted}}">{{$item.drink}} · {{$item.dateLabel}}</text>
+          </div>
+        </list-item>
+      </list>
+      <div if="{{prows.length === 0}}" class="pempty">
+        <text class="pempty1" style="color: {{tk.text}}">还没有口令</text>
+        <text class="pempty2" style="color: {{tk.muted}}">在手机 AstroBox 插件里记一条口令，会自动同步到手表</text>
+      </div>
+    </div>
+
     <div class="tabs" style="background-color: {{tk.bar}}">
       <div class="tab"><text class="tabt" style="color: {{tk.accentText}}">号码本</text></div>
       <div class="tab" onclick="goRecords"><text class="tabt" style="color: {{tk.muted}}">记录</text></div>
@@ -145,23 +162,61 @@ export default {
     showC: true,
     showB: false,
     showCol: false,
-    showSp: false
+    showSp: false,
+    showP: false,
+    isPhrase: false,
+    title: '',
+    subline: '',
+    prows: []
   },
 
   onInit() {
+    this._recCb = () => { if (this.onShow) this.onShow() }
+    if (this.$app && this.$app.$def && this.$app.$def.onRecordsChange) this.$app.$def.onRecordsChange(this._recCb)
+    // 轮询改到 onShow 启动 / onHide 停止；只比较内存里的记录版本号，不读 storage
+    this._poll = null
+    this._rev = -1
     this._set = {}
     this._recs = []
     this.tk = this.$app.$def.themeOf((this.$app.$def.settings || {}).theme)
   },
 
+  onDestroy() {
+    this.stopPoll()
+    if (this.$app && this.$app.$def && this.$app.$def.offRecordsChange) this.$app.$def.offRecordsChange(this._recCb)
+  },
+
+  onHide() {
+    this.stopPoll()
+  },
+
   onShow() {
     this.refresh()
+    const def = this.$app.$def
+    this._rev = def.recordsRev ? def.recordsRev() : 0
+    this.startPoll()
+  },
+
+  startPoll() {
+    if (this._poll) return
+    this._poll = setInterval(() => {
+      try {
+        const def = this.$app.$def
+        const rev = def.recordsRev ? def.recordsRev() : 0
+        if (rev !== this._rev) { this._rev = rev; this.refresh() }
+      } catch (e) {}
+    }, 2000)
+  },
+
+  stopPoll() {
+    if (this._poll) { clearInterval(this._poll); this._poll = null }
   },
 
   refresh() {
     const def = this.$app.$def
+    const s = def.getSettings ? def.getSettings() : (def.settings || {})
     this.filter = this.flt || 'all'
-    def.loadSettings((s) => {
+    {
       this.tk = def.themeOf(s.theme)
       this.style = s.style || 'C'
       this.brandId = s.brand || 'lk'
@@ -172,11 +227,13 @@ export default {
       this._lastBrand = this.brandId
       const b = def.brandById(this.brandId)
       this.bshort = b.short || b.name
+      this.isPhrase = b.mode === 'phrase'
       this.digits = b.digits || 3
-      this.btotal = b.total || 1000
-      this.pages = Math.ceil(this.btotal / 100)
-      this.gpages = Math.ceil(this.btotal / 1000)
-      this.rangeAll = padN(0, this.digits) + '-' + padN(this.btotal - 1, this.digits)
+      this.btotal = b.total || (this.isPhrase ? 0 : 1000)
+      this.pages = this.isPhrase ? 1 : Math.ceil(this.btotal / 100)
+      this.gpages = this.isPhrase ? 1 : Math.ceil(this.btotal / 1000)
+      this.rangeAll = this.isPhrase ? '' : (padN(0, this.digits) + '-' + padN(this.btotal - 1, this.digits))
+      this.title = this.bshort + (this.isPhrase ? '口令册' : '号码本')
       // 特殊号集合（按位数）
       const sp = []
       for (let i = 0; i < 10; i++) {
@@ -195,6 +252,7 @@ export default {
       this.paintPills()
       def.loadRecords((recs) => {
         this._recs = recs
+        this._sig = recs.length + ':' + (recs.length ? recs[recs.length - 1].id : '')
         const set = {}
         let cnt = 0
         recs.forEach((r) => {
@@ -208,9 +266,20 @@ export default {
         let u = 0
         for (const k in set) { u++ }
         this.collected = u
+        this.subline = this.isPhrase ? ('不需要取餐号 · 共 ' + cnt + ' 条记录') : (this.rangeAll + ' · 共 ' + cnt + ' 条记录')
+        if (this.isPhrase) {
+          this.buildPhrase(recs, def)
+          this.showC = false
+          this.showB = false
+          this.showCol = false
+          this.showSp = false
+          this.showP = true
+          return
+        }
+        this.showP = false
         this.rebuild()
       })
-    })
+    }
   },
 
   paintPills() {
@@ -224,7 +293,33 @@ export default {
     this.stSpT = 'color:' + (f === 'sp' ? tk.onAccent : tk.pillText)
   },
 
+  buildPhrase(recs, def) {
+    const seen = {}
+    const rows = []
+    const sorted = recs.slice().sort((a, b) => {
+      const da = a.date || ''
+      const db = b.date || ''
+      if (da !== db) return da < db ? 1 : -1
+      return (b.ts || 0) - (a.ts || 0)
+    })
+    for (let i = 0; i < sorted.length; i++) {
+      const r = sorted[i]
+      if ((r.brand || 'lk') !== this.brandId) continue
+      if (seen[r.cup]) continue
+      seen[r.cup] = 1
+      const len = (r.cup || '').length
+      rows.push({
+        cup: r.cup,
+        drink: r.drink,
+        dateLabel: def.dateLabel(r.date),
+        ust: len > 6 ? 'font-size:15px' : (len > 4 ? 'font-size:18px' : 'font-size:22px')
+      })
+    }
+    this.prows = rows
+  },
+
   rebuild() {
+    if (this.isPhrase) return
     let view = 'c'
     if (this.filter === 'sp') view = 'special'
     else if (this.style === 'A') view = 'collected'
@@ -317,7 +412,7 @@ export default {
       idx = idx + take.length
       this[key] = this[key].concat(take)
       if (idx < rows.length) {
-        setTimeout(step, 30)
+        setTimeout(step, 16)
       } else if (key === 'brows') {
         this.browsBusy = false
       }
@@ -336,7 +431,7 @@ export default {
       }
       rows.push({ key: 'r' + r, cells: rr })
     }
-    this.pump('crows', rows, 2)
+    this.pump('crows', rows, 4)
   },
 
   _genB(from, to) {
@@ -801,4 +896,46 @@ export default {
 .adrink { font-size: 18px; }
 .adate { font-size: 15px; }
 }
+
+.prow {
+  width: 432px;
+  height: 56px;
+}
+.prowin {
+  width: 404px;
+  min-height: 50px;
+  flex-direction: column;
+  justify-content: center;
+  margin-left: 14px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  padding-left: 12px;
+  padding-right: 12px;
+}
+.pword {
+  font-size: 20px;
+  font-weight: bold;
+}
+.psub {
+  font-size: 12px;
+  margin-top: 2px;
+}
+.pempty {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 40px;
+}
+.pempty1 {
+  font-size: 20px;
+  font-weight: bold;
+}
+.pempty2 {
+  font-size: 13px;
+  text-align: center;
+  margin-top: 10px;
+  line-height: 20px;
+}
+
 </style>
