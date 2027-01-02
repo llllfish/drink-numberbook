@@ -101,6 +101,32 @@ select, input { font: inherit; padding: 8px 10px; border-radius: 10px; border: 1
 .dbtn:disabled { opacity: .35; }
 .savebtn { width: 100%; margin-top: 8px; height: 44px; border-radius: 12px; border: 0; font-size: 16px; font-weight: 700; background: var(--pill); color: var(--muted); }
 .savebtn.on { background: var(--accent); color: var(--onAccent); }
+
+/* 口令册（星巴克等 phrase 品牌） */
+.kicker { font-size: 12px; letter-spacing: 2px; color: var(--muted); font-weight: 700; margin-bottom: 2px; }
+.pcard { margin: 4px 14px 10px; padding: 14px 16px; border-radius: 16px; background: var(--card); }
+.pk { font-size: 11px; letter-spacing: 2px; color: var(--muted); font-weight: 700; }
+.pct { font-size: 22px; font-weight: 800; margin-top: 6px; }
+.pdesc { font-size: 14px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.psamples { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.psamples span { font-size: 13px; padding: 5px 12px; border-radius: 999px; background: var(--pill); color: var(--text2); }
+.sechead { display: flex; justify-content: space-between; align-items: center; padding: 14px 14px 6px; font-size: 12px; letter-spacing: 2px; color: var(--muted); font-weight: 700; }
+.plist { padding: 0 14px; }
+.pempty { padding: 46px 30px 20px; text-align: center; }
+.pe1 { font-size: 19px; font-weight: 800; }
+.pe2 { font-size: 14px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+.fabwrap { display: flex; justify-content: center; padding: 18px 0 22px; }
+.fab { height: 50px; padding: 0 34px; border-radius: 25px; border: 0; background: var(--accent); color: var(--onAccent); font-size: 17px; font-weight: 800; box-shadow: 0 6px 0 rgba(0,0,0,.25); }
+.pin { width: 100%; height: 44px; font-size: 17px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--card2); background: var(--card); color: var(--text); }
+.prchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.prchip { border: 0; border-radius: 999px; padding: 6px 12px; font-size: 13px; background: var(--pill); color: var(--text2); }
+.pword { font-size: 22px; font-weight: 800; margin-top: 4px; word-break: break-all; }
+
+/* 品牌选择弹层 */
+.brow { display: flex; align-items: center; justify-content: space-between; padding: 13px 4px; border-bottom: 1px solid var(--card2); }
+.bcol { display: flex; flex-direction: column; }
+.bname { font-size: 17px; font-weight: 800; }
+.bcur { font-size: 14px; color: var(--muted); }
 </style>
 </head>
 <body>
