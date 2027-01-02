@@ -1,6 +1,18 @@
 // 饮品号码本助手 · 后端（QuickJS / V5 脚本）v1.01.0
 import * as std from "qjs:std";
 const SET_PATH = "/data/drink-helper.json";
+let menusCache = null;
+function readMenus() {
+  if (!menusCache) menusCache = readJson(MENU_PATH, { versions: {}, menus: {} });
+  if (!menusCache.versions) menusCache.versions = {};
+  if (!menusCache.menus) menusCache.menus = {};
+  return menusCache;
+}
+function writeMenus(o) {
+  menusCache = o;
+  writeJson(MENU_PATH, o);
+  return o;
+}
 function readSettings() {
   try {
     const txt = std.loadFile(SET_PATH);
@@ -139,7 +151,7 @@ export function onWebRequest(method, payload, host) {
     return { storageOk: ok, err: err };
   }
   if (method === "menus.get") {
-    const st = readJson(MENU_PATH, { versions: {}, menus: {} });
+    const st = readMenus();
     const vs = {};
     Object.keys(st.versions || {}).forEach((k) => { vs[k] = st.versions[k]; });
     Object.keys(memMenuVers).forEach((k) => { if ((memMenuVers[k] || 0) > (vs[k] || 0)) vs[k] = memMenuVers[k]; });
@@ -209,6 +221,14 @@ export function onWebRequest(method, payload, host) {
     }
     return { url };
   }
+  if (method === "open.url") {
+    const u = payload && payload.url;
+    if (!u || typeof u !== "string") throw new Error("url required");
+    try {
+      host.browser.open({ url: u, title: "饮品号码本", userAgent: null, interceptPrefixes: [], closeOnIntercept: false, ephemeral: true, width: null, height: null });
+    } catch (e) { host.dialog.openUrl(u); }
+    return { ok: true };
+  }
   if (method === "sync.open") {
     if (!server) server = host.httpServer.start({ port: 0, bindAllInterfaces: false });
     const v = (payload && payload.versions) ? ("?v=" + encodeURIComponent(String(payload.versions))) : "";
@@ -251,12 +271,10 @@ export function onEvent(kind, event, host) {
       if ((msg.version || 0) > (memMenuVers[msg.brand] || 0)) memMenuVers[msg.brand] = msg.version || 0;
     }
     try {
-      const store = readJson(MENU_PATH, { versions: {}, menus: {} });
-      if (!store.versions) store.versions = {};
-      if (!store.menus) store.menus = {};
+      const store = readMenus();
       if (msg.brand === "all") store.versions = {};
       else if (msg.ok !== false && msg.brand) store.versions[msg.brand] = msg.version || 0;
-      writeJson(MENU_PATH, store);
+      writeMenus(store);
     } catch (e) {}
     try { host.emit("menu.ok", lastMenuOk); } catch (e) {}
   }
@@ -467,7 +485,7 @@ export function onHttpRequest(serverId, request, host) {
       return json(200, { ok: true, total: clean.length });
     }
     if (request.method === "GET" && request.path === "/sync/versions") {
-      const stv = readJson(MENU_PATH, { versions: {}, menus: {} });
+      const stv = readMenus();
       const vs = {};
       Object.keys(stv.versions || {}).forEach((k) => { vs[k] = stv.versions[k]; });
       Object.keys(memMenuVers).forEach((k) => { if ((memMenuVers[k] || 0) > (vs[k] || 0)) vs[k] = memMenuVers[k]; });
@@ -494,11 +512,9 @@ export function onHttpRequest(serverId, request, host) {
       const txt = utf8Text(request.body);
       const data = JSON.parse(txt);
       try {
-        const store = readJson(MENU_PATH, { versions: {}, menus: {} });
-        if (!store.menus) store.menus = {};
-        if (!store.versions) store.versions = {};
+        const store = readMenus();
         Object.keys(data.menus || {}).forEach((id) => { store.menus[id] = data.menus[id]; });
-        writeJson(MENU_PATH, store);
+        writeMenus(store);
       } catch (e) {}
       try { host.emit("sync.data", { brands: Object.keys(data.menus || {}) }); } catch (e) {}
       if (target && data.menus) {
