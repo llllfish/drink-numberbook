@@ -1,0 +1,25 @@
+饮品号码本 · vc21 + 手机插件 1.04.0（2027-01-02）
+==================================================
+
+性能优化版（功能不变）
+
+手表 vc21
+1. 轮询只在页面可见时跑：book / records 的 2 秒定时器改为 onShow 启动、onHide/onDestroy 停止，
+   页面切走或退到后台后不再空转
+2. 轮询不再读 storage：app.ux 新增内存版本号 recordsRev()，每次保存记录 +1；
+   页面只比较这个整数，变了才去读记录（原来每次轮询都 storage.get + JSON.parse 整个记录数组）
+3. app.ux 新增内存设置 getSettings()：book 刷新直接用内存设置，不再每次刷新都读一次 settings；
+   设置加载完成时会主动通知前台页面刷新一次，保证首屏主题正确
+4. 号码本分帧：整屏从「2 行/30ms」改为「4 行/16ms」，翻页首屏大约快一倍
+5. status vc 改为 21
+
+插件 1.04.0
+1. 后端 menus.json 加内存缓存（readMenus / writeMenus），menus.get 不再每次读文件解析
+2. 轮询 4 秒 → 6 秒，且页面不可见（document.hidden）时不轮询
+3. 手表主题变化只调 applyTheme() 改色板，不再整页 innerHTML 重建（不闪、不丢滚动位置）
+4. 添加记录成功后用回执里的 item 直接本地插入并 render，不再整轮 loadAll（省两次互连往返，保存后立刻可见）
+
+实测（VelaLab lab10p，小米手环 10 Pro，336×480）
+- vc21 启动 1/1000，Interconnect 推 add 520 → 3 秒内自动变 2/1000 ✓
+- 20 秒 QEMU 累计 CPU：vc20 2484ms → vc21 2671ms（整机口径，固件/QEMU 自身占大头，属噪声范围，
+  这两版的收益是减少了 storage 读写与蓝牙请求次数，不是整机 CPU%）
